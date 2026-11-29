@@ -1,10 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EmpleadosController } from '../empleados.controller';
 import { EmpleadosService } from '../services/empleados.service';
 import { ConstanciaService } from '../services/constancia.service';
 import { ExcelUploadService } from '../services/excel-upload.service';
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
+import { ValidRoles } from '../../auth/interfaces';
 import { createMockUser } from '../../../test/fixtures/user.fixture';
 import { createMockEmployee } from '../../../test/fixtures/employee.fixture';
 import { createValidDto } from '../../../test/fixtures/dto-factory.helper';
@@ -130,14 +131,24 @@ describe('EmpleadosController', () => {
   });
 
   describe('findOne', () => {
-    it('should pass employee id to empleadosService.findOne', async () => {
+    it('should pass employee id to empleadosService.findOne when owner requests own profile', async () => {
       const mockEmp = createMockEmployee({ userId: 'emp-123', position: 'Docente' });
+      const selfUser = createMockUser({ id: 'emp-123', roles: [ValidRoles.user] });
       (mockEmpleadosService.findOne as jest.Mock).mockResolvedValue(mockEmp);
 
-      const result = await controller.findOne('emp-123');
+      const result = await controller.findOne('emp-123', selfUser);
 
       expect(mockEmpleadosService.findOne).toHaveBeenCalledWith('emp-123');
       expect(result).toBe(mockEmp);
+    });
+
+    it('should throw ForbiddenException when non-admin requests another employee profile', () => {
+      const otherUser = createMockUser({ id: 'emp-other', roles: [ValidRoles.user] });
+
+      expect(() => controller.findOne('emp-123', otherUser)).toThrow(
+        ForbiddenException,
+      );
+      expect(mockEmpleadosService.findOne).not.toHaveBeenCalled();
     });
   });
 
@@ -189,23 +200,24 @@ describe('EmpleadosController', () => {
   });
 
   describe('schedules, groups & activities sub-routes', () => {
+    const selfUser = createMockUser({ id: 'emp-1', roles: [ValidRoles.user] });
+
     it('should call findSchedules', async () => {
       (mockEmpleadosService.findSchedules as jest.Mock).mockResolvedValue([]);
-      await controller.findSchedules('emp-1');
+      await controller.findSchedules('emp-1', selfUser);
       expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith('emp-1');
     });
 
     it('should call findGroups', async () => {
       (mockEmpleadosService.findGroups as jest.Mock).mockResolvedValue([]);
-      await controller.findGroups('emp-1');
+      await controller.findGroups('emp-1', selfUser);
       expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith('emp-1');
     });
 
     it('should call findActivities', async () => {
       (mockEmpleadosService.findActivities as jest.Mock).mockResolvedValue([]);
-      await controller.findActivities('emp-1');
+      await controller.findActivities('emp-1', selfUser);
       expect(mockEmpleadosService.findActivities).toHaveBeenCalledWith('emp-1');
     });
-
   });
 });

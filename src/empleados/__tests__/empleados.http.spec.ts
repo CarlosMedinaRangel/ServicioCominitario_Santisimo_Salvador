@@ -272,17 +272,39 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
       expect(mockEmpleadosService.findOne).toHaveBeenCalledWith(mockEmployee.userId);
     });
 
-    it('should return 404 Not Found when employee does not exist', async () => {
+    it('should return 404 Not Found when employee does not exist for admin', async () => {
       (mockEmpleadosService.findOne as jest.Mock).mockRejectedValue(
         new NotFoundException(`Empleado con ID non-existent no encontrado`),
       );
 
       const res = await request(app.getHttpServer())
         .get('/empleados/non-existent')
-        .set('Authorization', 'Bearer user-token')
+        .set('Authorization', 'Bearer admin-token')
         .expect(404);
 
       expect(res.body.message).toContain('no encontrado');
+    });
+
+    it('should return 403 Forbidden (IDOR prevention) when standard user queries another employee ID', async () => {
+      const otherId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+      await request(app.getHttpServer())
+        .get(`/empleados/${otherId}`)
+        .set('Authorization', 'Bearer user-token')
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .get(`/empleados/${otherId}/schedules`)
+        .set('Authorization', 'Bearer user-token')
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .get(`/empleados/Constancia-Empleado/${otherId}`)
+        .set('Authorization', 'Bearer user-token')
+        .expect(403);
+
+      expect(mockEmpleadosService.findOne).not.toHaveBeenCalled();
+      expect(mockEmpleadosService.findSchedules).not.toHaveBeenCalled();
     });
   });
 
