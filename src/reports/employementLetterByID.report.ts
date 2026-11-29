@@ -41,6 +41,7 @@ interface ReportProps {
   employeeWorkSchedule: Employee['work_schedule'];
   employerCompany: string;
   issueDate?: Date | string;
+  isReused?: boolean;
   qrDataUrl?: string;
   verificationId?: DocumentVerification['id'];
 }
@@ -61,6 +62,7 @@ export const employementLetterReportByID = (
     secondarySignerName,
     secondarySignerPosition,
     issueDate,
+    isReused = false,
     qrDataUrl,
     verificationId,
   } = Props;
@@ -75,6 +77,7 @@ export const employementLetterReportByID = (
       title: documentTitle,
       author: employerCompany,
       subject: `Constancia de Trabajo para ${employeeName} (${formattedCedula})`,
+      keywords: `${isReused ? 'reused' : 'issued'}|${targetDate.toISOString()}`,
     },
     pageSize: 'LETTER',
     pageMargins: [50, 45, 50, 45],
