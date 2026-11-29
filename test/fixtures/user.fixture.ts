@@ -45,6 +45,7 @@ export function createMockUser(
     failedLoginAttempts: 0,
     lockedUntil: null,
     lastFailedAttemptAt: null,
+    tokenVersion: 1,
     employee: undefined,
   } satisfies EntityData<User>;
 

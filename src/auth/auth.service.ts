@@ -100,6 +100,7 @@ export class AuthService {
         failedLoginAttempts: true,
         lockedUntil: true,
         lastFailedAttemptAt: true,
+        tokenVersion: true,
       },
     });
 
@@ -180,8 +181,27 @@ export class AuthService {
 
     return {
       ...toSafeUser(user),
-      token: this.getJWTToken({ id: user.id }),
+      token: this.getJWTToken({
+        id: user.id,
+        tokenVersion: user.tokenVersion ?? 1,
+      }),
     };
+  }
+
+  async revokeTokenIfPresent(rawToken?: string): Promise<void> {
+    if (!rawToken) return;
+    try {
+      const payload = this.jwtService.verify<JwtPayload>(rawToken);
+      if (payload?.id && typeof this.userRepository.increment === 'function') {
+        await this.userRepository.increment(
+          { id: payload.id },
+          'tokenVersion',
+          1,
+        );
+      }
+    } catch {
+      // Ignore expired/invalid tokens on logout so cookie clearing never fails
+    }
   }
 
   async getMyEmployeeProfile(userId: string) {
@@ -259,6 +279,7 @@ export class AuthService {
         publicId: true,
         fullName: true,
         email: true,
+        tokenVersion: true,
       },
     });
 
@@ -340,7 +361,12 @@ export class AuthService {
       id: userId,
       ...profileData,
       ...imagenUpdate,
-      ...(hashedPassword ? { password: hashedPassword } : {}),
+      ...(hashedPassword
+        ? {
+            password: hashedPassword,
+            tokenVersion: (userActual.tokenVersion ?? 1) + 1,
+          }
+        : {}),
     });
 
     if (!user) throw new UnauthorizedException('Usuario no encontrado');

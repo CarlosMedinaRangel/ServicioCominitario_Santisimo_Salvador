@@ -69,5 +69,21 @@ describe('JwtStrategy (HttpOnly Cookie & Session Validation)', () => {
         'User Is inactive, talk with an admin',
       );
     });
+
+    it('should throw UnauthorizedException when JWT tokenVersion does not match DB tokenVersion', async () => {
+      const userWithBumpedVersion = createMockUser({
+        id: MOCK_USER_ID,
+        isActive: true,
+        tokenVersion: 2,
+      });
+
+      (mockUserRepo.findOneBy as jest.Mock).mockResolvedValue(userWithBumpedVersion);
+
+      const stalePayload: JwtPayload = { id: MOCK_USER_ID, tokenVersion: 1 };
+
+      await expect(strategy.validate(stalePayload)).rejects.toThrow(
+        'Session revoked, please log in again',
+      );
+    });
   });
 });
