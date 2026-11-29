@@ -166,7 +166,25 @@ export class AuthController {
     status: 200,
     description: 'Sesión cerrada exitosamente.',
   })
-  logout(@Res({ passthrough: true }) response: Response) {
+  logout(
+    @Res({ passthrough: true }) response: Response,
+    @Req() req?: Request,
+  ) {
+    const authHeader = req?.headers?.authorization;
+    const bearerToken =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : undefined;
+    const cookieToken =
+      (req?.cookies?.[COOKIE_NAME] as string | undefined) ||
+      (req?.cookies?.['__Host-auth_token'] as string | undefined) ||
+      (req?.cookies?.['auth_token'] as string | undefined);
+
+    const tokenToRevoke = cookieToken || bearerToken;
+    if (tokenToRevoke) {
+      void this.authService.revokeTokenIfPresent?.(tokenToRevoke);
+    }
+
     response.clearCookie(COOKIE_NAME, { path: '/' });
     return { ok: true, message: 'Sesión cerrada exitosamente' };
   }
@@ -189,7 +207,7 @@ export class AuthController {
     return this.authService.getMyEmployeeProfile(user.id);
   }
 
-  @Get(['me', 'check-status'])
+  @Get('me')
   @Auth()
   @ApiBearerAuth()
   @ApiOperation({
