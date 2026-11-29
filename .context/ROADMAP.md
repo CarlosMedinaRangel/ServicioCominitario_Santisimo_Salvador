@@ -126,9 +126,9 @@
 - [ ] Fix D-28: Add atomic transaction (`dataSource.transaction` / `QueryRunner`) and bulk optimization to Excel `uploadFile`
 - [ ] Fix D-29: Create custom repository classes extending `Repository<T>` for domain queries (aligned with D-07 decomposition)
 - [x] Fix D-09: Extract `ConstanciaService` (isolate pdfmake reports and cryptographic QR seal issuance from employee CRUD)
-- [ ] Implement `AcademicPeriod` entity (Year/Lapso) to historically bind `schedules`, `groups`, and `documents` (Advanced from Phase 6 to establish clean relational foundations before real XLS data arrival):
-  - [ ] Backend: Define `AcademicPeriod` entity (`id`, `label` e.g. `"Septiembre 2025 - Julio 2026"`, `startDate`, `endDate`, `isActive`) and seed canonical school years (D-42)
-  - [ ] Backend: Refactor `ConstanciaService` / `DocumentsService` period matching to distinguish `"año escolar"` (`mes año - mes año` for constancias de trabajo) vs monthly (`YYYY-MM` / `"Octubre 2026"` for payroll receipts)
+- [ ] Implement `AcademicPeriod` entity (`Año Escolar`, e.g. `"Septiembre 2025 - Julio 2026"`) to historically bind `schedules`, `groups`, and career/position history (`D-36`) (Advanced from Phase 6 to establish clean relational foundations before real XLS data arrival):
+  - [ ] Backend: Define `AcademicPeriod` entity (`id`, `label` e.g. `"Septiembre 2025 - Julio 2026"`, `startDate`, `endDate`, `isActive`) and seed canonical school years (`D-42`). *(Note: Monthly payroll/payment periods remain simple point-in-time metadata strings/dates and do NOT require a dedicated DB entity table)*
+  - [ ] Backend: Refactor `ConstanciaService` / `DocumentsService` period matching to distinguish `"año escolar"` (`AcademicPeriod` for constancias de trabajo) vs monthly (`YYYY-MM` / `"Octubre 2026"` for payroll receipts)
   - [ ] Frontend: Derive Month-Picker and School-Year Range Picker (`mes año - mes año`) variants from the custom `DatePicker` component while preserving day-level `DatePicker` for future use
 
 ### Phase 3: Real Data Integration
@@ -147,11 +147,14 @@
 
 ### Phase 5: Deployment
 
-- [ ] Set up Vercel (frontend)
-- [ ] Set up Render (backend + database)
+- [ ] Set up Vercel or Cloudflare Pages (frontend)
+- [ ] Set up Render Web Service (backend) + **Neon (PostgreSQL)**
+  - **DB decision (`Neon`)**: Selected over Render Free PostgreSQL (which expires/deletes data after free-tier trial window) and Supabase Free (which pauses after ~7 days of inactivity requiring manual resume). Neon provides 500 MB persistent PostgreSQL at \$0 without international credit card requirements, scaling compute to zero when idle and waking automatically even for low/monthly institutional usage.
+  - **Optional Render keep-alive (`Cron`)**: Render Free Web Services sleep after ~15 min of inactivity; if zero cold-start is ever desired later (optional, not needed initially), an external cron pinging a lightweight health route (without querying DB so Neon stays idle/within compute hours) can keep a single Render instance awake within Render's free monthly instance-hour allowance.
 - [ ] Configure environment variables
 - [ ] Test CORS with production URLs
 - [ ] Remove prototype shortcuts (D-01, D-02)
+- [ ] Implement stateless cross-domain CSRF protection (`X-CSRF-Token` / proxy rewrite option) so cookies work safely regardless of hosting topology (`vercel.app` / `pages.dev` <-> `onrender.com`)
 
 ### Phase 6: Student Module (Future)
 
@@ -187,4 +190,10 @@
 - Monthly activities breakdown table in constancia report (Protected in `src/reports/constanciaMensual.report.ts` via `AI_PRESERVE_FEATURE` until historical activity recording is fully standardized)
 - Academic period management (Advanced to Phase 2)
 - Payroll receipts module (Periodic monthly issuance)
+- Dashboard & Employee Subtypes (Pre-deploy / Phase 2–3):
+  - Distinguish institutional employee subtypes (`docente`, `administrativo`, `obrero`) in DB/schemas/templates since payment/document templates and dashboard cards differ by role.
+  - Make `/dashboard` the primary authenticated home view (replacing `/` landing redirect where appropriate) displaying tailored summaries: active academic-period position/sections/schedule for regular employees and institutional KPIs/quick actions for admins.
 - Optional DB-level snapshot integrity hash (embedding `sha256(metadata)` in QR token to detect unauthorized direct SQL modifications in DB)
+- Security Hardening:
+  - Implemented: IDOR self-or-admin checks on `empleados` routes, Admin auth on `basic-reports`, `helmet()` HTTP security headers, `NODE_ENV !== 'production'` gate on Swagger `/docs`, `trust proxy` in production, `tokenVersion` on `User` for zero-extra-query JWT revocation (password change + logout), global per-user `UserThrottlerGuard`, and role-aware `RolePdfThrottleGuard` (30/min admin, 10/min employee) on PDF generation.
+  - Remaining for deployment: CSRF mitigation (`vercel.json` `/api` rewrite or shared root domain with `sameSite: 'lax'`) and strict production secret validation (`QR_SECRET_KEY`, `JWT_SECRET`, `TURNSTILE_SECRET_KEY`).

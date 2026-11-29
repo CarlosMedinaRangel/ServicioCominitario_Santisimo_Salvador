@@ -323,9 +323,9 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
   });
 
   // ════════════════════════════════════════════════════════════════════════════════
-  // 5. GET /auth/me & GET /auth/check-status - Session Verification (/auth/me)
+  // 5. GET /auth/me - Session Verification
   // ════════════════════════════════════════════════════════════════════════════════
-  describe('GET /auth/me and GET /auth/check-status', () => {
+  describe('GET /auth/me', () => {
     it('should return 401 Unauthorized when unauthenticated', async () => {
       await request(app.getHttpServer())
         .get('/auth/me')
@@ -351,25 +351,9 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
       expect(res.headers['set-cookie']).toBeUndefined();
       expect(res.body.token).toBeUndefined();
       expect(res.body.failedLoginAttempts).toBeUndefined();
+      expect(res.body.tokenVersion).toBeUndefined();
       expect(res.body.email).toBe(mockNormalUser.email);
       expect(res.body.fullName).toBe(mockNormalUser.fullName);
-    });
-
-    it('should maintain backward-compatibility with GET /auth/check-status alias', async () => {
-      (mockAuthService.checkAuthStatus as jest.Mock).mockReturnValue({
-        id: mockNormalUser.id,
-        email: mockNormalUser.email,
-        fullName: mockNormalUser.fullName,
-        isActive: mockNormalUser.isActive,
-        roles: mockNormalUser.roles,
-      });
-
-      const res = await request(app.getHttpServer())
-        .get('/auth/check-status')
-        .set('Authorization', 'Bearer user-token')
-        .expect(200);
-
-      expect(res.body.email).toBe(mockNormalUser.email);
     });
   });
 
