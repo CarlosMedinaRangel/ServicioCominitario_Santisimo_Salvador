@@ -3,15 +3,30 @@ import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
   const isDebug = process.env.NEST_DEBUG === 'true';
+  const isDev = process.env.NODE_ENV !== 'production';
 
   // Reduce bootstrap noise unless NEST_DEBUG=true is explicitly set
   const app = await NestFactory.create(AppModule, {
     logger: isDebug ? ['log', 'error', 'warn', 'debug', 'verbose'] : ['error', 'warn'],
   });
+
+  if (!isDev) {
+    // Behind Render / Vercel / Cloudflare proxies, trust the first proxy hop for accurate req.ip
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
+
+  app.use(
+    helmet({
+      // Swagger UI uses inline scripts/styles in local dev; enforce strict CSP in production
+      contentSecurityPolicy: isDev ? false : undefined,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
 
   app.use(cookieParser());
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -19,7 +34,6 @@ async function bootstrap() {
   app.setGlobalPrefix('api/');
 
   const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
-  const isDev = process.env.NODE_ENV !== 'production';
   app.enableCors({
     origin: isDev
       ? (origin, callback) => {
@@ -37,6 +51,11 @@ async function bootstrap() {
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     allowedHeaders: 'Content-Type,Authorization',
+    exposedHeaders: [
+      'Content-Disposition',
+      'X-Document-Reused',
+      'X-Document-Issued-At',
+    ],
   });
 
   app.useGlobalPipes(
@@ -47,19 +66,21 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('Servicio Comunitario RESTFul API')
-    .setDescription('Servicio Comunitario EndPoints')
-    .setVersion('0.3')
-    .addBearerAuth()
-    .build();
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, documentFactory, {
-    swaggerOptions: {
-      withCredentials: true,
-      persistAuthorization: true,
-    },
-  });
+  if (isDev) {
+    const config = new DocumentBuilder()
+      .setTitle('Servicio Comunitario RESTFul API')
+      .setDescription('Servicio Comunitario EndPoints')
+      .setVersion('0.3')
+      .addBearerAuth()
+      .build();
+    const documentFactory = () => SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('docs', app, documentFactory, {
+      swaggerOptions: {
+        withCredentials: true,
+        persistAuthorization: true,
+      },
+    });
+  }
 
   const port = process.env.BACKEND_PORT || process.env.PORT || 3000;
   const devHost = process.env.DEV_HOST || 'localhost';

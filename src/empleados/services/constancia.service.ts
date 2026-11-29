@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Employee } from '../entities/employee.entity';
 import { Activity } from '../entities/activity.entity';
 import { User } from 'src/auth/entities/auth.entity';
@@ -18,7 +18,6 @@ import {
   RecipientType,
 } from 'src/documents/entities/document-verification.entity';
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
-import { constanciaMensualReport } from 'src/reports/constanciaMensual.report';
 
 export interface ConstanciaOptions {
   month?: string;
@@ -26,6 +25,7 @@ export interface ConstanciaOptions {
   employerPosition?: string;
   employerCompany?: string;
   documentId?: string;
+  documentType?: DocumentType;
   issuedByUser?: User;
 }
 
@@ -136,6 +136,18 @@ export class ConstanciaService {
     let docRecordId: string;
     let qrDataUrl: string;
     let effectiveIssueDate: Date | string;
+    let isReused = false;
+    let effectiveDocumentType =
+      options?.documentType ?? DocumentType.CONSTANCIA_TRABAJO;
+
+    if (
+      !options?.documentId &&
+      effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO
+    ) {
+      throw new BadRequestException(
+        `La generación automática en PDF para el tipo "${effectiveDocumentType}" aún no está disponible.`,
+      );
+    }
 
     if (options?.documentId) {
       // 1. Reconstruir documento existente desde el registro criptográfico
@@ -148,6 +160,12 @@ export class ConstanciaService {
       if (existing.status === DocumentStatus.REVOKED) {
         throw new BadRequestException(
           'No se puede generar la constancia de un documento revocado o anulado.',
+        );
+      }
+      effectiveDocumentType = existing.documentType;
+      if (effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO) {
+        throw new BadRequestException(
+          `La descarga automática en PDF para el tipo "${effectiveDocumentType}" aún no está disponible.`,
         );
       }
 
@@ -163,13 +181,20 @@ export class ConstanciaService {
         existing.verificationCode,
       );
       docRecordId = existing.id;
+      isReused = true;
     } else {
+      // La Constancia de Trabajo siempre aplica al período académico vigente, no a cortes mensuales
+      const periodFilter =
+        effectiveDocumentType === DocumentType.CONSTANCIA_TRABAJO
+          ? undefined
+          : options?.month;
+
       // 1. Verificar si ya existe un documento VÁLIDO emitido para este empleado y período
       const existing =
         await this.documentsService.findValidByRecipientAndPeriod(
           employee.userId,
-          DocumentType.CONSTANCIA_TRABAJO,
-          options?.month,
+          effectiveDocumentType,
+          periodFilter,
         );
 
       if (existing) {
@@ -183,6 +208,7 @@ export class ConstanciaService {
           existing.verificationCode,
         );
         docRecordId = existing.id;
+        isReused = true;
       } else {
         // Emisión de documento nuevo cuando no existe constancia previa para el período
         const firmantes = secondarySignerName && secondarySignerPosition
@@ -193,7 +219,7 @@ export class ConstanciaService {
           : [`${employerName} (${employerPosition})`];
 
         const issued = await this.documentsService.issueDocument({
-          documentType: DocumentType.CONSTANCIA_TRABAJO,
+          documentType: effectiveDocumentType,
           recipientType: RecipientType.EMPLOYEE,
           recipientId: employee.userId,
           recipientIdentifier: user.cedula || 'N/A',
@@ -206,7 +232,7 @@ export class ConstanciaService {
             horas: employee.hours_per_day,
             horario: employee.work_schedule,
             fechaInicio: employee.start_date,
-            mes: options?.month || null,
+            mes: periodFilter || null,
             firmantes,
           },
         });
@@ -214,57 +240,6 @@ export class ConstanciaService {
         qrDataUrl = issued.qrDataUrl;
         effectiveIssueDate = issued.record.issuedAt;
       }
-    }
-
-    if (options?.month) {
-      const [yearStr, monthStr] = options.month.split('-');
-      const year = parseInt(yearStr, 10);
-      const mes = parseInt(monthStr, 10);
-
-      const startDate = new Date(year, mes - 1, 1);
-      const endDate = new Date(year, mes, 0, 23, 59, 59);
-
-      const activities =
-        (await this.activityRepository.find({
-          where: {
-            employeeId: employee.userId,
-            timestamp: Between(startDate, endDate),
-          },
-          order: { timestamp: 'DESC' },
-        })) || [];
-
-      const docDefinition = constanciaMensualReport({
-        employerName,
-        employerPosition,
-        secondarySignerName,
-        secondarySignerPosition,
-        employerCompany,
-        employeeName: user.fullName,
-        employeeCedula: user.cedula || 'N/A',
-        employeePosition: employee.position,
-        employeeStartDate: employee.start_date,
-        employeeHours: employee.hours_per_day,
-        employeeWorkSchedule: employee.work_schedule,
-        month: `${monthStr}-${yearStr}`,
-        qrDataUrl,
-        verificationId: docRecordId,
-        activities: activities.map((a) => ({
-          tipo: a.tipo,
-          descripcion: a.descripcion,
-          detalle: a.detalle,
-          timestamp: a.timestamp,
-        })),
-      });
-
-      const pdf = this.printerService.createPdf(docDefinition);
-      void this.activityService.log(employee.userId, {
-        tipo: 'Constancia Generada',
-        descripcion: `Constancia mensual de ${monthStr}-${yearStr}`,
-        detalle: `Firmada por ${issuedBySummary}`,
-        destacada: true,
-      });
-
-      return pdf;
     }
 
     const docDefinition = employementLetterReportByID({
@@ -282,6 +257,7 @@ export class ConstanciaService {
       qrDataUrl,
       verificationId: docRecordId,
       issueDate: effectiveIssueDate,
+      isReused,
     });
 
     const pdf = this.printerService.createPdf(docDefinition);

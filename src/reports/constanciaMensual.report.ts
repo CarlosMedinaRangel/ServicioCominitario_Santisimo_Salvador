@@ -8,21 +8,23 @@ import { DocumentVerification } from 'src/documents/entities/document-verificati
 
 const styles: StyleDictionary = {
   header: {
-    fontSize: 20,
+    fontSize: 18,
     bold: true,
     alignment: 'center',
-    margin: [0, 30, 0, 10],
+    margin: [0, 15, 0, 6],
+    color: '#0f172a',
   },
   subheader: {
-    fontSize: 12,
+    fontSize: 11,
     alignment: 'center',
-    margin: [0, 0, 0, 20],
+    margin: [0, 0, 0, 22],
     color: '#475569',
   },
   body: {
     alignment: 'justify',
-    margin: [0, 0, 0, 15],
-    lineHeight: 1.25,
+    lineHeight: 1.5,
+    fontSize: 11,
+    color: '#1e293b',
   },
   tableHeader: {
     fontSize: 9,
@@ -38,12 +40,7 @@ const styles: StyleDictionary = {
   signature: {
     fontSize: 11,
     bold: true,
-  },
-  footer: {
-    fontSize: 8,
-    italics: true,
-    alignment: 'center',
-    margin: [0, 0, 0, 10],
+    color: '#0f172a',
   },
 };
 
@@ -67,6 +64,7 @@ interface MonthlyReportProps {
   employeeWorkSchedule: Employee['work_schedule'];
   employerCompany: string;
   month: string;
+  issueDate?: Date | string;
   activities: ActivityData[];
   qrDataUrl?: string;
   verificationId?: DocumentVerification['id'];
@@ -116,10 +114,14 @@ export const constanciaMensualReport = (
     secondarySignerName,
     secondarySignerPosition,
     month,
+    issueDate,
     activities,
     qrDataUrl,
     verificationId,
   } = props;
+
+  const targetDate = issueDate ? new Date(issueDate) : new Date();
+  const formattedIssueDate = DateFormatter.getDDMMMMYYYY(targetDate);
 
   const activityRows = activities.map((a) => [
     { text: formatDate(a.timestamp), style: 'tableCell' },
@@ -129,7 +131,7 @@ export const constanciaMensualReport = (
   ]);
 
   const formattedCedula = DateFormatter.formatCedulaHyphen(employeeCedula);
-  const documentTitle = `Constancia de Trabajo Mensual (${DateFormatter.getDDMMMMYYYY(new Date())}) - ${employeeName} ${formattedCedula}`.trim();
+  const documentTitle = `Constancia de Trabajo Mensual (${formattedIssueDate}) - ${employeeName} ${formattedCedula}`.trim();
 
   const docDefinition: TDocumentDefinitions = {
     info: {
@@ -137,9 +139,16 @@ export const constanciaMensualReport = (
       author: employerCompany,
       subject: `Constancia de Trabajo Mensual para ${employeeName} (${formattedCedula})`,
     },
+    pageSize: 'LETTER',
+    pageMargins: [50, 45, 50, 45],
     styles,
-    pageMargins: [40, 45, 40, 45],
-    header: headerSection({ showLogo: true, ShowDate: true, horizontalMargin: 40 }),
+    header: headerSection({
+      showLogo: true,
+      ShowDate: true,
+      date: targetDate,
+      city: 'San Cristóbal',
+      horizontalMargin: 50,
+    }),
     content: [
       { text: 'CONSTANCIA DE TRABAJO MENSUAL', style: 'header' },
       {
@@ -154,25 +163,35 @@ export const constanciaMensualReport = (
               ` (${employerPosition}) y `,
               { text: secondarySignerName, bold: true },
               ` (${secondarySignerPosition}) de ${employerCompany}, por medio de la presente certifican que `,
-              { text: `${employeeName}`, bold: true },
-              `, portador de la cédula de identidad Nº ${employeeCedula}, ha laborado en nuestra institución desde el `,
-              { text: `${DateFormatter.getDDMMMMYYYY(new Date(employeeStartDate))}` },
+              { text: employeeName, bold: true },
+              ', titular de la cédula de identidad Nº ',
+              { text: employeeCedula, bold: true },
+              ', labora en nuestra institución desde el ',
+              { text: DateFormatter.getDDMMMMYYYY(new Date(employeeStartDate)), bold: true },
               ', desempeñando el cargo de ',
-              { text: `${employeePosition}`, bold: true },
-              `, con una jornada de ${employeeHours} horas semanales, en horario de ${employeeWorkSchedule}.\n\n`,
+              { text: employeePosition, bold: true },
+              '.',
             ]
           : [
               'Yo, ',
               { text: employerName, bold: true },
               `, en mi calidad de ${employerPosition} de ${employerCompany}, por medio de la presente certifico que `,
-              { text: `${employeeName}`, bold: true },
-              `, portador de la cédula de identidad Nº ${employeeCedula}, ha laborado en nuestra institución desde el `,
-              { text: `${DateFormatter.getDDMMMMYYYY(new Date(employeeStartDate))}` },
+              { text: employeeName, bold: true },
+              ', titular de la cédula de identidad Nº ',
+              { text: employeeCedula, bold: true },
+              ', labora en nuestra institución desde el ',
+              { text: DateFormatter.getDDMMMMYYYY(new Date(employeeStartDate)), bold: true },
               ', desempeñando el cargo de ',
-              { text: `${employeePosition}`, bold: true },
-              `, con una jornada de ${employeeHours} horas semanales, en horario de ${employeeWorkSchedule}.\n\n`,
+              { text: employeePosition, bold: true },
+              '.',
             ],
         style: 'body',
+        margin: [0, 0, 0, 20],
+      },
+      {
+        text: `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, con un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`,
+        style: 'body',
+        margin: [0, 0, 0, 20],
       },
       /* =========================================================================
        * AI_PRESERVE_FEATURE: Monthly Activities Breakdown Table
@@ -206,14 +225,14 @@ export const constanciaMensualReport = (
           },
        * ========================================================================= */
       {
-        text: 'Se expide la presente constancia a solicitud de la parte interesada para los fines que considere pertinentes.',
+        text: 'Esta constancia se expide a solicitud de la parte interesada para los fines que considere convenientes.',
         style: 'body',
-        margin: [0, 5, 0, 10],
+        margin: [0, 0, 0, 10],
       },
       {
         text: 'Atentamente,',
         style: 'signature',
-        margin: [0, 4, 0, 150],
+        margin: [0, 4, 0, 145],
       },
       secondarySignerName && secondarySignerPosition
         ? {
@@ -228,8 +247,8 @@ export const constanciaMensualReport = (
                     margin: [0, 0, 0, 5],
                   },
                   { text: employerName, style: 'signature', fontSize: 10 },
-                  { text: employerPosition, fontSize: 9, italics: true },
-                  { text: employerCompany, fontSize: 8 },
+                  { text: employerPosition, fontSize: 9, italics: true, color: '#334155' },
+                  { text: employerCompany, fontSize: 8, color: '#475569' },
                 ],
               },
               { width: '10%', text: '' },
@@ -243,12 +262,12 @@ export const constanciaMensualReport = (
                     margin: [0, 0, 0, 5],
                   },
                   { text: secondarySignerName, style: 'signature', fontSize: 10 },
-                  { text: secondarySignerPosition, fontSize: 9, italics: true },
-                  { text: employerCompany, fontSize: 8 },
+                  { text: secondarySignerPosition, fontSize: 9, italics: true, color: '#334155' },
+                  { text: employerCompany, fontSize: 8, color: '#475569' },
                 ],
               },
             ],
-            margin: [0, 0, 0, 20],
+            margin: [0, 0, 0, 18],
           }
         : {
             stack: [
@@ -259,10 +278,10 @@ export const constanciaMensualReport = (
                 margin: [0, 0, 0, 5],
               },
               { text: employerName, style: 'signature' },
-              { text: employerPosition, fontSize: 9, italics: true },
-              { text: employerCompany, fontSize: 9 },
+              { text: employerPosition, fontSize: 10, italics: true, color: '#334155' },
+              { text: employerCompany, fontSize: 10, color: '#334155' },
             ],
-            margin: [0, 0, 0, 20],
+            margin: [0, 0, 0, 18],
           },
       qrDataUrl
         ? {
@@ -281,6 +300,7 @@ export const constanciaMensualReport = (
                 bold: true,
                 alignment: 'center',
                 margin: [0, 5, 0, 2],
+                color: '#1e293b',
               },
               {
                 text: 'Escanear para verificar autenticidad',
@@ -292,16 +312,12 @@ export const constanciaMensualReport = (
             ],
           }
         : {
-            text: `Emitido el ${DateFormatter.getDDMMMMYYYY(new Date())}`,
-            fontSize: 8,
+            text: `Emitido el ${formattedIssueDate}`,
+            fontSize: 9,
             color: '#64748b',
             alignment: 'center',
           },
     ],
-    footer: {
-      text: 'Este documento cuenta con un sello digital de autenticidad criptográfica verificable en el sistema de Santísimo Salvador.',
-      style: 'footer',
-    },
   };
 
   return docDefinition;

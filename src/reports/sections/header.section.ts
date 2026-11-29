@@ -39,11 +39,11 @@ export const headerSection = (options: HeaderOptions): Content => {
         alignment: 'right',
         fontSize: 10,
         color: '#334155',
-        margin: [0, 10, 0, 0],
+        margin: [0, 18, 0, 0],
       }
     : '';
   return {
     columns: [headerLogo, headerDate],
-    margin: [horizontalMargin, 15, horizontalMargin, 0],
+    margin: [0, 0, horizontalMargin, 0],
   };
 };

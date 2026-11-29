@@ -9,11 +9,16 @@ import {
   Query,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
   ParseFilePipeBuilder,
   BadRequestException,
+  ForbiddenException,
+  ParseEnumPipe,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { EmpleadosService } from './services/empleados.service';
 import { ConstanciaService } from './services/constancia.service';
 import { ExcelUploadService } from './services/excel-upload.service';
@@ -33,11 +38,15 @@ import {
 } from '@nestjs/swagger';
 import { Employee } from './entities/employee.entity';
 import { Auth } from 'src/auth/Decorators/auth.decorator';
+import { RoleProtected } from 'src/auth/Decorators/role-protected.decorator';
+import { UserRoleGuard } from 'src/auth/guards/user-role/user-role.guard';
 import { ValidRoles } from 'src/auth/interfaces';
+import { RolePdfThrottleGuard } from 'src/common/guards/user-throttler.guard';
 
 import 'multer';
 import { GetUser } from 'src/auth/Decorators/get-user.decorator';
 import { User } from 'src/auth/entities/auth.entity';
+import { DocumentType } from 'src/documents/entities/document-verification.entity';
 
 @ApiTags('empleados')
 @Controller('empleados')
@@ -47,6 +56,23 @@ export class EmpleadosController {
     private readonly constanciaService: ConstanciaService,
     private readonly excelUploadService: ExcelUploadService,
   ) {}
+
+  private assertSelfOrAdmin(targetId: string, user: User): void {
+    const isAdmin = user.roles?.includes(ValidRoles.admin);
+    if (isAdmin) return;
+    if (targetId === user.id) return;
+
+    const normalizeCedula = (val?: string | null) =>
+      (val ?? '').replace(/[.\-\s]/g, '').replace(/^V/i, '').toUpperCase();
+    const userCedulaNorm = normalizeCedula(user.cedula);
+    const targetNorm = normalizeCedula(targetId);
+
+    if (userCedulaNorm && targetNorm === userCedulaNorm) return;
+
+    throw new ForbiddenException(
+      'No tienes permisos para acceder a la información de otro empleado.',
+    );
+  }
 
   @Post()
   @Auth(ValidRoles.admin)
@@ -71,6 +97,7 @@ export class EmpleadosController {
 
   @Post('upload')
   @Auth(ValidRoles.admin)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiBearerAuth()
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: 'Cargar archivo Excel/CSV con datos de empleados' })
@@ -227,7 +254,8 @@ export class EmpleadosController {
     status: 404,
     description: 'Empleado no encontrado.',
   })
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id') id: string, @GetUser() user: User) {
+    this.assertSelfOrAdmin(id, user);
     return this.empleadosService.findOne(id);
   }
 
@@ -239,7 +267,8 @@ export class EmpleadosController {
     status: 200,
     description: 'Horarios del empleado.',
   })
-  findSchedules(@Param('id') id: string) {
+  findSchedules(@Param('id') id: string, @GetUser() user: User) {
+    this.assertSelfOrAdmin(id, user);
     return this.empleadosService.findSchedules(id);
   }
 
@@ -251,7 +280,8 @@ export class EmpleadosController {
     status: 200,
     description: 'Grupos del empleado.',
   })
-  findGroups(@Param('id') id: string) {
+  findGroups(@Param('id') id: string, @GetUser() user: User) {
+    this.assertSelfOrAdmin(id, user);
     return this.empleadosService.findGroups(id);
   }
 
@@ -263,12 +293,14 @@ export class EmpleadosController {
     status: 200,
     description: 'Actividades del empleado.',
   })
-  findActivities(@Param('id') id: string) {
+  findActivities(@Param('id') id: string, @GetUser() user: User) {
+    this.assertSelfOrAdmin(id, user);
     return this.empleadosService.findActivities(id);
   }
 
   @Get('Constancia-Empleado/:id')
-  @Auth()
+  @RoleProtected()
+  @UseGuards(AuthGuard('jwt'), UserRoleGuard, RolePdfThrottleGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -309,6 +341,13 @@ export class EmpleadosController {
     description:
       'UUID del registro DocumentVerification para reconstruir documento con su sello criptográfico inalterable',
   })
+  @ApiQuery({
+    name: 'documentType',
+    required: false,
+    enum: DocumentType,
+    description:
+      'Tipo de documento a emitir (default: CONSTANCIA_TRABAJO). Permite compatibilidad futura con comprobantes/recibos mensuales.',
+  })
   @ApiProduces('application/pdf')
   @ApiResponse({
     status: 200,
@@ -328,23 +367,31 @@ export class EmpleadosController {
     @Query('employerPosition') employerPosition?: string,
     @Query('employerCompany') employerCompany?: string,
     @Query('documentId') documentId?: string,
+    @Query('documentType', new ParseEnumPipe(DocumentType, { optional: true }))
+    documentType?: DocumentType,
   ) {
+    this.assertSelfOrAdmin(id, issuer);
     const pdfDoc = await this.constanciaService.ConstanciaEmpleadoByID(id, {
       month,
       employerName,
       employerPosition,
       employerCompany,
       documentId,
+      documentType,
       issuedByUser: issuer,
     });
 
     response.setHeader('Content-Type', 'application/pdf');
+    const [reuseFlag, issuedAtRaw] = (pdfDoc.info?.Keywords || '').split('|');
+    const isReused = reuseFlag === 'reused';
+    response.setHeader('X-Document-Reused', isReused ? 'true' : 'false');
+    if (issuedAtRaw && !Number.isNaN(new Date(issuedAtRaw).getTime())) {
+      response.setHeader('X-Document-Issued-At', issuedAtRaw);
+    }
     const docTitle =
       pdfDoc.info?.Title && pdfDoc.info.Title !== 'employment-letter.pdf'
         ? pdfDoc.info.Title
-        : month
-          ? `Constancia de Trabajo Mensual (${month})`
-          : 'Constancia de Trabajo';
+        : 'Constancia de Trabajo';
     pdfDoc.info.Title = docTitle;
     const safeFilename = docTitle
       .normalize('NFD')

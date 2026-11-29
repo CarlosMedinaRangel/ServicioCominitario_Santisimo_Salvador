@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ConstanciaService } from '../services/constancia.service';
 import { Employee } from '../entities/employee.entity';
@@ -233,5 +234,67 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
         }),
       }),
     );
+  });
+
+  it('should always generate standard Constancia de Trabajo even when month param is passed for future compatibility', async () => {
+    const mockEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente Titular',
+      user: createMockUser({
+        id: MOCK_UUID,
+        cedula: 'V-18765432',
+        fullName: 'Mario Silva',
+      }),
+    });
+
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(mockEmployee);
+    (mockEmployeeRepo.find as jest.Mock).mockResolvedValue([]);
+
+    await service.ConstanciaEmpleadoByID(MOCK_UUID, {
+      documentType: DocumentType.CONSTANCIA_TRABAJO,
+      month: '2026-11-28',
+    });
+
+    expect(mockDocumentsService.findValidByRecipientAndPeriod).toHaveBeenCalledWith(
+      MOCK_UUID,
+      DocumentType.CONSTANCIA_TRABAJO,
+      undefined,
+    );
+    expect(mockDocumentsService.issueDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentType: DocumentType.CONSTANCIA_TRABAJO,
+        metadata: expect.objectContaining({
+          mes: null,
+        }),
+      }),
+    );
+    expect(mockPrinterService.createPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.arrayContaining([
+          expect.objectContaining({ text: 'CONSTANCIA DE TRABAJO' }),
+        ]),
+      }),
+    );
+  });
+
+  it('should throw BadRequestException when an unimplemented documentType is requested', async () => {
+    const mockEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente Titular',
+      user: createMockUser({
+        id: MOCK_UUID,
+        cedula: 'V-18765432',
+        fullName: 'Mario Silva',
+      }),
+    });
+
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(mockEmployee);
+
+    await expect(
+      service.ConstanciaEmpleadoByID(MOCK_UUID, {
+        documentType: DocumentType.RECIBO_PAGO,
+        month: '2026-11',
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
