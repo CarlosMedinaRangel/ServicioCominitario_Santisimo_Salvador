@@ -63,7 +63,7 @@ describe('AuthService - Registration (create)', () => {
     );
     expect(mockUserRepo.save).toHaveBeenCalled();
     expect(result).toBeDefined();
-    expect((result as Record<string, unknown>).password).toBeUndefined();
+    expect(result).not.toHaveProperty('password');
   });
 
   it('should throw BadRequestException if duplicate key error 23505 occurs', async () => {

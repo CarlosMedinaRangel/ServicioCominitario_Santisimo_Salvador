@@ -44,7 +44,7 @@ export async function createDocumentsServiceTestModule(
     cryptoService: overrides.cryptoService ?? {
       encryptPayload: jest.fn(),
       decryptPayload: jest.fn(),
-      inspectTokenHeader: jest.fn(),
+      inspectToken: jest.fn(),
     },
     qrGeneratorService: overrides.qrGeneratorService ?? {
       generateDataUrl: jest.fn().mockResolvedValue('data:image/png;base64,mockQr'),

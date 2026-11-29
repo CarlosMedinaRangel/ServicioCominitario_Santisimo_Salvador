@@ -14,6 +14,7 @@ jest.mock('bcrypt', () => ({
 }));
 
 import { AuthService } from '../auth.service';
+import { TurnstileService } from '../services/turnstile.service';
 import { User } from '../entities/auth.entity';
 import { createMockUser, createMockAdminUser, MockType } from '../../../test/fixtures/user.fixture';
 import { LoginUserDto } from '../dto/Login-user.dto';
