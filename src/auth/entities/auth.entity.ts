@@ -90,6 +90,9 @@ export class User {
   @Column({ type: 'timestamp', nullable: true, select: false })
   lastFailedAttemptAt?: Date | null;
 
+  @Column({ type: 'int', default: 1, select: false })
+  tokenVersion!: number;
+
   @OneToOne(() => Employee, (employee) => employee.user)
   employee?: Relation<Employee>;
 

@@ -29,9 +29,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
   async validate(payload: JwtPayload): Promise<User> {
-    const { id } = payload;
+    const { id, tokenVersion } = payload;
 
-    const user = await this.userRepository.findOneBy({ id });
+    const user =
+      typeof this.userRepository.createQueryBuilder === 'function'
+        ? await this.userRepository
+            .createQueryBuilder('user')
+            .addSelect('user.tokenVersion')
+            .where('user.id = :id', { id })
+            .getOne()
+        : await this.userRepository.findOneBy({ id });
 
     if (!user) {
       throw new UnauthorizedException('Token No valid');
@@ -39,6 +46,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (!user.isActive) {
       throw new UnauthorizedException(`User Is inactive, talk with an admin`);
+    }
+
+    if (
+      tokenVersion !== undefined &&
+      user.tokenVersion !== undefined &&
+      tokenVersion !== user.tokenVersion
+    ) {
+      throw new UnauthorizedException('Session revoked, please log in again');
     }
 
     return user;

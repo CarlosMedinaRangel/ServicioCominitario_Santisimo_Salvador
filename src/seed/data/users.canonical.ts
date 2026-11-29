@@ -33,6 +33,7 @@ export const CANONICAL_ADMIN_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -50,6 +51,7 @@ export const CANONICAL_ELENA_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -67,6 +69,7 @@ export const CANONICAL_CARLOS_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -84,6 +87,7 @@ export const CANONICAL_ANA_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -101,6 +105,7 @@ export const CANONICAL_INACTIVE_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -118,6 +123,7 @@ export const CANONICAL_SUSSY_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 
@@ -135,6 +141,7 @@ export const CANONICAL_RONALD_USER = {
   failedLoginAttempts: 0,
   lockedUntil: null,
   lastFailedAttemptAt: null,
+  tokenVersion: 1,
   employee: undefined,
 } satisfies EntityData<User>;
 

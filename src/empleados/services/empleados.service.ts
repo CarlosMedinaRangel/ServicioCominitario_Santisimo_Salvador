@@ -500,6 +500,9 @@ export class EmpleadosService {
     try {
       user.isActive = false;
       await this.userRepository.save(user);
+      if (typeof this.userRepository.increment === 'function') {
+        await this.userRepository.increment({ id: user.id }, 'tokenVersion', 1);
+      }
       return {
         message: `Empleado ${user.fullName} desactivado exitosamente (eliminación lógica)`,
         userId: user.id,
@@ -520,6 +523,9 @@ export class EmpleadosService {
     try {
       user.isActive = !user.isActive;
       await this.userRepository.save(user);
+      if (!user.isActive && typeof this.userRepository.increment === 'function') {
+        await this.userRepository.increment({ id: user.id }, 'tokenVersion', 1);
+      }
       return {
         message: `Empleado ${user.fullName} ${user.isActive ? 'activado' : 'desactivado'} exitosamente`,
         userId: user.id,
