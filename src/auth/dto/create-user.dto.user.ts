@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
   IsOptional,
@@ -62,6 +62,7 @@ export class CreateUserDto {
   @IsString()
   imagen?: string;
 
+  @ApiHideProperty()
   @IsOptional()
   @IsString()
   publicId?: string;

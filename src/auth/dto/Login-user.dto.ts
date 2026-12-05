@@ -11,17 +11,17 @@ import {
 
 export class LoginUserDto {
   @ApiProperty({
-    example: 'correo@ejemplo.com',
-    description: 'Correo electrónico registrado del usuario',
+    example: 'admin@santisimo.edu',
+    description: 'Correo electrónico registrado del usuario (Admin Seed por defecto: admin@santisimo.edu)',
   })
   @IsString()
   @IsEmail()
   email!: string;
 
   @ApiProperty({
-    example: 'SuperSecreto123!',
+    example: 'Admin123!',
     description:
-      'Contraseña del usuario. Debe contener al menos una mayúscula, una minúscula y un número o carácter especial.',
+      'Contraseña del usuario (Admin Seed por defecto: Admin123!). Debe contener al menos una mayúscula, una minúscula y un número o carácter especial.',
     minLength: 6,
     maxLength: 50,
   })

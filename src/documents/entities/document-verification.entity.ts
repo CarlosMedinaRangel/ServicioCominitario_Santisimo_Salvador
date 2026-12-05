@@ -9,7 +9,7 @@ import {
   JoinColumn,
   type Relation,
 } from 'typeorm';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { User } from '../../auth/entities/auth.entity';
 
 export enum DocumentType {
@@ -34,11 +34,9 @@ export enum DocumentStatus {
 
 @Entity('document_verifications')
 export class DocumentVerification {
-  @ApiProperty({ example: '8f2a1b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ApiProperty({ enum: DocumentType, example: DocumentType.CONSTANCIA_TRABAJO })
   @Column({
     type: 'enum',
     enum: DocumentType,
@@ -46,7 +44,6 @@ export class DocumentVerification {
   })
   documentType: DocumentType;
 
-  @ApiProperty({ enum: RecipientType, example: RecipientType.EMPLOYEE })
   @Column({
     type: 'enum',
     enum: RecipientType,
@@ -54,37 +51,33 @@ export class DocumentVerification {
   })
   recipientType: RecipientType;
 
-  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000', required: false })
   @Column({ type: 'uuid', nullable: true })
   @Index()
   recipientId?: string;
 
+  @ApiHideProperty()
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'recipientId' })
   recipientUser?: Relation<User>;
 
-  @ApiProperty({ example: 'V-18234567' })
   @Column({ type: 'varchar', length: 50 })
   @Index()
   recipientIdentifier: string;
 
-  @ApiProperty({ example: 'Prof. Carlos Medina' })
   @Column({ type: 'varchar', length: 255 })
   recipientName: string;
 
-  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440001', required: false })
   @Column({ type: 'uuid', nullable: true })
   issuedByUserId?: string;
 
+  @ApiHideProperty()
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'issuedByUserId' })
   issuedByUser?: Relation<User>;
 
-  @ApiProperty({ example: 'Director General' })
   @Column({ type: 'varchar', length: 255 })
   issuedByName: string;
 
-  @ApiProperty({ enum: DocumentStatus, example: DocumentStatus.VALID })
   @Column({
     type: 'enum',
     enum: DocumentStatus,
@@ -92,19 +85,16 @@ export class DocumentVerification {
   })
   status: DocumentStatus;
 
-  @ApiProperty({ example: { cargo: 'Docente de Aula', jornada: 'Completa' }, required: false })
   @Column({ type: 'jsonb', nullable: true })
   metadata?: Record<string, any>;
 
-  @ApiProperty({ example: 'SS-DOC:v1:...' })
-  @Column({ type: 'text', unique: true })
+  @ApiHideProperty()
+  @Column({ type: 'text', unique: true, select: false })
   verificationCode: string;
 
-  @ApiProperty()
   @CreateDateColumn()
   issuedAt: Date;
 
-  @ApiProperty()
   @UpdateDateColumn()
   updatedAt: Date;
 }
