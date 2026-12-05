@@ -1,8 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { SeedService } from './seed.service';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Auth } from 'src/auth/Decorators/auth.decorator';
-import { ValidRoles } from 'src/auth/interfaces';
+import { Authorize } from 'src/casl/decorators/auth-policies.decorator';
 
 @ApiTags('seed')
 @Controller('seed')
@@ -10,7 +9,7 @@ export class SeedController {
   constructor(private readonly seedService: SeedService) {}
 
   @Get()
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('manage', 'Seed'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Reiniciar y poblar la base de datos con datos canónicos (Solo Admin, solo desarrollo)',

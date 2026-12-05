@@ -19,16 +19,11 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from './dto/create-user.dto.user';
 import { LoginUserDto } from './dto/Login-user.dto';
-import { AuthGuard } from '@nestjs/passport';
 import { User } from './entities/auth.entity';
 import { GetUser } from './Decorators/get-user.decorator';
-import { RawHeader } from './Decorators/get-rawHeader.decorator';
-import { UserRoleGuard } from './guards/user-role/user-role.guard';
-import { RoleProtected } from './Decorators/role-protected.decorator';
-import { ValidRoles } from './interfaces';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
 import { SafeUserResponseDto } from './dto/user-response.dto';
-import { Auth } from './Decorators/auth.decorator';
+import { Authorize } from '../casl/decorators/auth-policies.decorator';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -77,7 +72,7 @@ export class AuthController {
   ) { }
 
   @Post('register')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('create', 'User'))
   @ApiBearerAuth()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @UseInterceptors(
@@ -216,7 +211,7 @@ export class AuthController {
   }
 
   @Get('me/employee')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'User'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Obtener perfil de empleado del usuario autenticado',
@@ -234,7 +229,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'User'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Obtener perfil del usuario autenticado (/auth/me)',
@@ -255,7 +250,7 @@ export class AuthController {
   }
 
   @Patch('update-profile/:id')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('create', 'User'))
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -300,7 +295,7 @@ export class AuthController {
   }
 
   @Patch('update-profile')
-  @Auth() // cualquier usuario autenticado, sin rol
+  @Authorize((ability) => ability.can('update', 'User')) // cualquier usuario autenticado sobre su propio perfil
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -356,7 +351,7 @@ export class AuthController {
   }
 
   @Patch('users/:id/roles')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('updateRole', 'User'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Actualizar roles de un usuario (Solo Administrador)',

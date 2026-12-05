@@ -13,6 +13,7 @@ import cookieParser from 'cookie-parser';
 import { AuthController, COOKIE_NAME } from '../auth.controller';
 import { AuthService } from '../auth.service';
 import { CloudinaryService } from '../../cloudinary/cloudinary.service';
+import { CaslModule } from '../../casl/casl.module';
 import {
   createMockUser,
   createMockAdminUser,
@@ -54,6 +55,7 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: mockAuthService },
@@ -404,7 +406,9 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
         .send({ fullName: 'Intento de Cambio' })
         .expect(403);
 
-      expect(res.body.message).toContain('need a valid role: Admin');
+      expect(res.body.message).toContain(
+        'No tienes permisos suficientes para realizar esta acción.',
+      );
       expect(mockAuthService.update).not.toHaveBeenCalled();
     });
 

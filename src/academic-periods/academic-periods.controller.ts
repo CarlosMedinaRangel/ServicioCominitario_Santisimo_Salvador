@@ -14,8 +14,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { Auth } from '../auth/Decorators/auth.decorator';
-import { ValidRoles } from '../auth/interfaces';
+import { Authorize } from '../casl/decorators/auth-policies.decorator';
 import { AcademicPeriodsService } from './academic-periods.service';
 import { CreateAcademicPeriodDto } from './dto/create-academic-period.dto';
 import { UpdateAcademicPeriodDto } from './dto/update-academic-period.dto';
@@ -30,7 +29,7 @@ export class AcademicPeriodsController {
   ) {}
 
   @Get()
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'AcademicPeriod'))
   @ApiOperation({
     summary: 'Listar todos los períodos académicos',
     description:
@@ -47,7 +46,7 @@ export class AcademicPeriodsController {
   }
 
   @Get('active')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'AcademicPeriod'))
   @ApiOperation({
     summary: 'Obtener el período académico activo vigente',
     description:
@@ -68,7 +67,7 @@ export class AcademicPeriodsController {
   }
 
   @Post()
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('manage', 'AcademicPeriod'))
   @ApiOperation({
     summary: 'Crear un nuevo período académico (Solo Administrador)',
     description:
@@ -94,7 +93,7 @@ export class AcademicPeriodsController {
   }
 
   @Patch(':id')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('manage', 'AcademicPeriod'))
   @ApiOperation({
     summary: 'Actualizar datos de un período académico (Solo Administrador)',
   })
@@ -117,7 +116,7 @@ export class AcademicPeriodsController {
   }
 
   @Patch(':id/activate')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('manage', 'AcademicPeriod'))
   @ApiOperation({
     summary: 'Activar un período académico (Solo Administrador)',
     description:

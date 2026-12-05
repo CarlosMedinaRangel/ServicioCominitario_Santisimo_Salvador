@@ -15,6 +15,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 
 import { AcademicPeriodsModule } from './academic-periods/academic-periods.module';
+import { CaslModule } from './casl/casl.module';
 
 @Module({
   imports: [
@@ -46,6 +47,8 @@ import { AcademicPeriodsModule } from './academic-periods/academic-periods.modul
     EmpleadosModule,
 
     AcademicPeriodsModule,
+
+    CaslModule,
 
     PrinterModule,
 

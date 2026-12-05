@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { PackRule } from '@casl/ability/extra';
+import type { AppAbility } from '../../casl/casl-ability.factory';
 import type { User } from '../entities/auth.entity';
+
+export type AppPackRule = PackRule<AppAbility['rules'][number]>;
 
 export interface SafeUser {
   id: string;
@@ -10,9 +14,13 @@ export interface SafeUser {
   imagen?: string | null;
   isActive: boolean;
   roles: string[];
+  rules?: AppPackRule[];
 }
 
-export function toSafeUser(user: Partial<User>): SafeUser {
+export function toSafeUser(
+  user: Partial<User>,
+  rules?: AppPackRule[],
+): SafeUser {
   return {
     id: user.id!,
     email: user.email!,
@@ -22,6 +30,7 @@ export function toSafeUser(user: Partial<User>): SafeUser {
     imagen: user.imagen ?? null,
     isActive: user.isActive ?? true,
     roles: user.roles ?? [],
+    ...(rules !== undefined ? { rules } : {}),
   };
 }
 
@@ -49,4 +58,11 @@ export class SafeUserResponseDto {
 
   @ApiProperty({ example: ['user'], isArray: true, type: String })
   roles!: string[];
+
+  @ApiPropertyOptional({
+    isArray: true,
+    type: Object,
+    description: 'Reglas CASL empaquetadas para hidratación de capacidades en el cliente.',
+  })
+  rules?: AppPackRule[];
 }
