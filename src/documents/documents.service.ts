@@ -12,12 +12,14 @@ import {
   RecipientType,
   DocumentStatus,
 } from './entities/document-verification.entity';
+import { DocumentVerificationRepository } from './document-verification.repository';
+import { EmployeePeriodAssignmentRepository } from '../empleados/repositories/employee-period-assignment.repository';
 import { CryptoService, QrDocumentPayload } from '../crypto/crypto.service';
 import { QrGeneratorService } from '../crypto/qr-generator.service';
 import { randomUUID } from 'node:crypto';
 
 import { User } from '../auth/entities/auth.entity';
-import { ValidRoles } from '../auth/interfaces';
+import { hasAdminAccess } from '../auth/interfaces';
 
 export interface IssueDocumentParams {
   documentType: DocumentVerification['documentType'];
@@ -50,10 +52,10 @@ export interface VerificationResult {
 @Injectable()
 export class DocumentsService {
   constructor(
-    @InjectRepository(DocumentVerification)
-    private readonly docVerificationRepo: Repository<DocumentVerification>,
+    private readonly docVerificationRepo: DocumentVerificationRepository,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly assignmentRepo: EmployeePeriodAssignmentRepository,
     private readonly cryptoService: CryptoService,
     private readonly qrGeneratorService: QrGeneratorService,
   ) { }
@@ -147,6 +149,10 @@ export class DocumentsService {
         };
       }
 
+      const assignment = await this.assignmentRepo.findForEmployee(
+        user.employee.userId,
+      );
+
       if (!user.isActive) {
         return {
           isValid: false,
@@ -163,7 +169,8 @@ export class DocumentsService {
             issuedByName: 'Dirección del Plantel',
             issuedAt: new Date(payload.issuedAt),
             metadata: {
-              cargo: user.employee.position,
+              cargo: assignment?.position ?? 'Docente',
+              employeeType: assignment?.employeeType,
               estatusLaboral: 'INACTIVO / DESVINCULADO',
             },
           },
@@ -184,7 +191,8 @@ export class DocumentsService {
           issuedByName: 'Dirección del Plantel',
           issuedAt: new Date(payload.issuedAt),
           metadata: {
-            cargo: user.employee.position,
+            cargo: assignment?.position ?? 'Docente',
+            employeeType: assignment?.employeeType,
             correo: user.email,
             telefono: user.telefono,
           },
@@ -259,7 +267,7 @@ export class DocumentsService {
   }
 
   /**
-   * Finds an existing active/valid document for a recipient and optional period (e.g. mes or anoEscolar).
+   * Finds an existing active/valid document for a recipient and optional period (e.g. mes, anoEscolar, or academicPeriodId).
    * Used to guarantee idempotency and avoid creating duplicate QR seals or database records.
    */
   async findValidByRecipientAndPeriod(
@@ -267,29 +275,31 @@ export class DocumentsService {
     documentType: DocumentType,
     period?: string | null,
   ): Promise<DocumentVerification | null> {
-    const records = await this.docVerificationRepo.find({
-      where: {
+    if (
+      typeof this.docVerificationRepo.findValidByRecipientAndPeriod ===
+      'function'
+    ) {
+      return this.docVerificationRepo.findValidByRecipientAndPeriod(
         recipientId,
         documentType,
-        status: DocumentStatus.VALID,
-      },
-      order: { issuedAt: 'DESC' },
-    });
-
-    if (records.length === 0) return null;
-
-    if (!period) {
-      return records[0];
+        period,
+      );
     }
 
-    const match = records.find(
-      (r) =>
-        r.metadata?.mes === period ||
-        r.metadata?.anoEscolar === period ||
-        r.metadata?.period === period,
+    const records = await this.docVerificationRepo.find({
+      where: { recipientId, documentType, status: DocumentStatus.VALID },
+      order: { issuedAt: 'DESC' },
+    });
+    if (!period) return records[0] ?? null;
+    return (
+      records.find(
+        (r) =>
+          r.metadata?.mes === period ||
+          r.metadata?.anoEscolar === period ||
+          r.metadata?.academicPeriodId === period ||
+          r.metadata?.period === period,
+      ) ?? null
     );
-
-    return match || null;
   }
 
   /**
@@ -310,7 +320,7 @@ export class DocumentsService {
     }
 
     if (user) {
-      const isAdmin = user.roles?.includes(ValidRoles.admin);
+      const isAdmin = hasAdminAccess(user.roles);
       if (!isAdmin && record.recipientId !== user.id) {
         throw new ForbiddenException(
           'No tienes permisos para anular documentos de otro destinatario.',
@@ -372,7 +382,7 @@ export class DocumentsService {
       from?: string;
       to?: string;
     },
-  ): Promise <
+  ): Promise<
     | {
       data: DocumentVerification[];
       total: number;
@@ -385,33 +395,33 @@ export class DocumentsService {
         uniqueRecipients: number;
       };
     }
-      | DocumentVerification[]
-      > {
-        const isPaginated =
-          options?.page !== undefined ||
-          options?.limit !== undefined ||
-          options?.search !== undefined ||
-          options?.documentType !== undefined ||
-          options?.from !== undefined ||
-          options?.to !== undefined ||
-          options?.status !== undefined;
+    | DocumentVerification[]
+  > {
+    const isPaginated =
+      options?.page !== undefined ||
+      options?.limit !== undefined ||
+      options?.search !== undefined ||
+      options?.documentType !== undefined ||
+      options?.from !== undefined ||
+      options?.to !== undefined ||
+      options?.status !== undefined;
 
-        if(!isPaginated) {
-          return this.docVerificationRepo.find({
-            where: { recipientId },
-            order: { issuedAt: 'DESC' },
-          });
-        }
+    if (!isPaginated) {
+      return this.docVerificationRepo.find({
+        where: { recipientId },
+        order: { issuedAt: 'DESC' },
+      });
+    }
 
     const page = Math.max(1, Number(options?.page) || 1);
-        const limit = Math.max(1, Math.min(100, Number(options?.limit) || 20));
-        const skip = (page - 1) * limit;
+    const limit = Math.max(1, Math.min(100, Number(options?.limit) || 20));
+    const skip = (page - 1) * limit;
 
-        const baseWhere: any = { recipientId };
-        if(options?.status) {
-          baseWhere.status = options.status;
-        }
-    if(options?.documentType && (options.documentType as any) !== 'Todos') {
+    const baseWhere: any = { recipientId };
+    if (options?.status) {
+      baseWhere.status = options.status;
+    }
+    if (options?.documentType && (options.documentType as any) !== 'Todos') {
       baseWhere.documentType = options.documentType;
     }
     if (options?.from || options?.to) {
@@ -476,104 +486,104 @@ export class DocumentsService {
     const skip = (page - 1) * limit;
 
     const baseWhere: any = {};
-    if(options?.status) {
+    if (options?.status) {
       baseWhere.status = options.status;
     }
-    if(options?.documentType && (options.documentType as any) !== 'Todos') {
-  baseWhere.documentType = options.documentType;
-}
-if (options?.from || options?.to) {
-  const fromDate = options?.from ? new Date(options.from) : new Date(0);
-  const toDate = options?.to ? new Date(options.to) : new Date('2099-12-31T23:59:59.999Z');
-  baseWhere.issuedAt = Between(fromDate, toDate);
-}
+    if (options?.documentType && (options.documentType as any) !== 'Todos') {
+      baseWhere.documentType = options.documentType;
+    }
+    if (options?.from || options?.to) {
+      const fromDate = options?.from ? new Date(options.from) : new Date(0);
+      const toDate = options?.to ? new Date(options.to) : new Date('2099-12-31T23:59:59.999Z');
+      baseWhere.issuedAt = Between(fromDate, toDate);
+    }
 
-let where: any = baseWhere;
-const trimmed = options?.search?.trim();
-if (trimmed) {
-  const cleanSearch = `%${trimmed}%`;
-  const isCedulaPattern = /^[VEJG]?[-.\s]*\d[\d.\s]*$/i.test(trimmed);
-  const rawDigits = trimmed.replace(/\D/g, '');
+    let where: any = baseWhere;
+    const trimmed = options?.search?.trim();
+    if (trimmed) {
+      const cleanSearch = `%${trimmed}%`;
+      const isCedulaPattern = /^[VEJG]?[-.\s]*\d[\d.\s]*$/i.test(trimmed);
+      const rawDigits = trimmed.replace(/\D/g, '');
 
-  // Requisito 1.1: Búsqueda por input restringida estrictamente al destinatario
-  const searchConditions: any[] = [
-    { ...baseWhere, recipientName: ILike(cleanSearch) },
-  ];
+      // Requisito 1.1: Búsqueda por input restringida estrictamente al destinatario
+      const searchConditions: any[] = [
+        { ...baseWhere, recipientName: ILike(cleanSearch) },
+      ];
 
-  if (isCedulaPattern && rawDigits) {
-    searchConditions.push(
-      { ...baseWhere, recipientIdentifier: ILike(`%${rawDigits}%`) },
-      { ...baseWhere, recipientIdentifier: ILike(cleanSearch) },
-    );
-  } else {
-    searchConditions.push({
-      ...baseWhere,
-      recipientIdentifier: ILike(cleanSearch),
+      if (isCedulaPattern && rawDigits) {
+        searchConditions.push(
+          { ...baseWhere, recipientIdentifier: ILike(`%${rawDigits}%`) },
+          { ...baseWhere, recipientIdentifier: ILike(cleanSearch) },
+        );
+      } else {
+        searchConditions.push({
+          ...baseWhere,
+          recipientIdentifier: ILike(cleanSearch),
+        });
+      }
+
+      where = searchConditions;
+    }
+
+    const [data, total] = await this.docVerificationRepo.findAndCount({
+      where,
+      order: { issuedAt: 'DESC' },
+      skip,
+      take: limit,
     });
-  }
 
-  where = searchConditions;
-}
+    const stats = await this.calculateFilterStats(where, total, options?.status);
 
-const [data, total] = await this.docVerificationRepo.findAndCount({
-  where,
-  order: { issuedAt: 'DESC' },
-  skip,
-  take: limit,
-});
-
-const stats = await this.calculateFilterStats(where, total, options?.status);
-
-return {
-  data,
-  total,
-  page,
-  totalPages: Math.ceil(total / limit) || 1,
-  stats,
-};
+    return {
+      data,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit) || 1,
+      stats,
+    };
   }
 
   private async calculateFilterStats(
-  where: any,
-  total: number,
-  status ?: DocumentStatus,
-): Promise < { total: number; validos: number; revocados: number; uniqueRecipients: number } > {
-  let validos = 0;
-  let revocados = 0;
-  if(total > 0) {
-  if (status === DocumentStatus.VALID) {
-    validos = total;
-    revocados = 0;
-  } else if (status === DocumentStatus.REVOKED) {
-    validos = 0;
-    revocados = total;
-  } else {
-    const validWhere = Array.isArray(where)
-      ? where.map((cond) => ({ ...cond, status: DocumentStatus.VALID }))
-      : { ...where, status: DocumentStatus.VALID };
-    validos = (await this.docVerificationRepo.count({ where: validWhere })) || 0;
-    revocados = total - validos;
-  }
-}
+    where: any,
+    total: number,
+    status?: DocumentStatus,
+  ): Promise<{ total: number; validos: number; revocados: number; uniqueRecipients: number; }> {
+    let validos = 0;
+    let revocados = 0;
+    if (total > 0) {
+      if (status === DocumentStatus.VALID) {
+        validos = total;
+        revocados = 0;
+      } else if (status === DocumentStatus.REVOKED) {
+        validos = 0;
+        revocados = total;
+      } else {
+        const validWhere = Array.isArray(where)
+          ? where.map((cond) => ({ ...cond, status: DocumentStatus.VALID }))
+          : { ...where, status: DocumentStatus.VALID };
+        validos = (await this.docVerificationRepo.count({ where: validWhere })) || 0;
+        revocados = total - validos;
+      }
+    }
 
-let uniqueRecipients = 0;
-if (total > 0) {
-  const distinctDocs =
-    (await this.docVerificationRepo.find({
-      where,
-      select: { recipientIdentifier: true, recipientId: true },
-    })) || [];
-  uniqueRecipients = new Set(
-    distinctDocs.map((r) => r.recipientId || r.recipientIdentifier).filter(Boolean),
-  ).size;
-}
+    let uniqueRecipients = 0;
+    if (total > 0) {
+      const distinctDocs =
+        (await this.docVerificationRepo.find({
+          where,
+          select: { recipientIdentifier: true, recipientId: true },
+        })) || [];
+      uniqueRecipients = new Set(
+        distinctDocs.map((r) => r.recipientId || r.recipientIdentifier).filter(Boolean),
+      ).size;
+    }
 
-return {
-  total,
-  validos,
-  revocados,
-  uniqueRecipients,
-};
+    return {
+      total,
+      validos,
+      revocados,
+      uniqueRecipients,
+    };
   }
 
 }

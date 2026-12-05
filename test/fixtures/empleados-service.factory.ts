@@ -13,10 +13,16 @@ import { PrinterService } from '../../src/printer/printer.service';
 import { DocumentsService } from '../../src/documents/documents.service';
 import { CryptoService } from '../../src/crypto/crypto.service';
 import { ActivityService } from '../../src/empleados/activity-service/activity-service.service';
+import { EmployeeUpsertService } from '../../src/empleados/services/employee-upsert.service';
+import { AcademicPeriodsService } from '../../src/academic-periods/academic-periods.service';
+import { EmployeePeriodAssignment } from '../../src/empleados/entities/employee-period-assignment.entity';
+import { AcademicPeriod } from '../../src/academic-periods/entities/academic-period.entity';
 import { MockType } from './user.fixture';
 
 export interface EmpleadosMocks {
   employeeRepo: MockType<Repository<Employee>>;
+  assignmentRepo: MockType<Repository<EmployeePeriodAssignment>>;
+  academicPeriodRepo: MockType<Repository<AcademicPeriod>>;
   scheduleRepo: MockType<Repository<Schedule>>;
   groupRepo: MockType<Repository<Group>>;
   activityRepo: MockType<Repository<Activity>>;
@@ -26,6 +32,7 @@ export interface EmpleadosMocks {
   cryptoService: MockType<CryptoService>;
   dataSource: MockType<DataSource>;
   activityService: MockType<ActivityService>;
+  academicPeriodsService: MockType<AcademicPeriodsService>;
 }
 
 /**
@@ -59,6 +66,22 @@ export async function createEmpleadosServiceTestModule(
       delete: jest.fn(),
       remove: jest.fn(),
       createQueryBuilder: jest.fn(),
+    },
+    assignmentRepo: overrides.assignmentRepo ?? {
+      find: jest.fn(),
+      findOne: jest.fn(),
+      findOneBy: jest.fn(),
+      create: jest.fn((dto) => dto),
+      save: jest.fn((entity) => Promise.resolve(entity)),
+    },
+    academicPeriodRepo: overrides.academicPeriodRepo ?? {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'period-active-id',
+        label: 'Septiembre 2026 - Julio 2027',
+        startDate: new Date('2026-09-01T00:00:00.000Z'),
+        endDate: new Date('2027-07-31T00:00:00.000Z'),
+        isActive: true,
+      }),
     },
     scheduleRepo: overrides.scheduleRepo ?? {
       find: jest.fn(),
@@ -105,12 +128,48 @@ export async function createEmpleadosServiceTestModule(
           getRepository: jest.fn((entityClass) => {
             if (entityClass === User) return mocks.userRepo;
             if (entityClass === Employee) return mocks.employeeRepo;
+            if (entityClass === EmployeePeriodAssignment)
+              return mocks.assignmentRepo;
+            if (entityClass === AcademicPeriod)
+              return mocks.academicPeriodRepo;
             return null;
           }),
-          findOne: jest.fn(),
+          findOne: jest.fn((entityClass, options) => {
+            if (entityClass === AcademicPeriod)
+              return mocks.academicPeriodRepo.findOne!(options);
+            if (entityClass === Employee)
+              return (
+                mocks.employeeRepo.findOne?.(options) ??
+                mocks.employeeRepo.findOneBy?.(options?.where) ??
+                null
+              );
+            if (entityClass === EmployeePeriodAssignment)
+              return mocks.assignmentRepo.findOne?.(options) ?? null;
+            return null;
+          }),
+          find: jest.fn().mockResolvedValue([]),
           findOneBy: jest.fn(),
-          create: jest.fn((_, dto) => dto),
-          save: jest.fn((entity) => Promise.resolve(entity)),
+          create: jest.fn((entityClass, dto) => {
+            if (entityClass === Employee && mocks.employeeRepo.create)
+              return mocks.employeeRepo.create(dto);
+            if (
+              entityClass === EmployeePeriodAssignment &&
+              mocks.assignmentRepo.create
+            )
+              return mocks.assignmentRepo.create(dto);
+            return dto;
+          }),
+          save: jest.fn((entityClass, entity) => {
+            const payload = entity ?? entityClass;
+            if (entityClass === Employee && mocks.employeeRepo.save)
+              return mocks.employeeRepo.save(payload);
+            if (
+              entityClass === EmployeePeriodAssignment &&
+              mocks.assignmentRepo.save
+            )
+              return mocks.assignmentRepo.save(payload);
+            return Promise.resolve(payload);
+          }),
           update: jest.fn(),
           delete: jest.fn(),
         };
@@ -121,6 +180,15 @@ export async function createEmpleadosServiceTestModule(
       log: jest.fn(),
       logMany: jest.fn(),
     },
+    academicPeriodsService: overrides.academicPeriodsService ?? {
+      findActiveOptional: jest.fn().mockResolvedValue({
+        id: 'period-active-id',
+        label: 'Septiembre 2026 - Julio 2027',
+        startDate: new Date('2026-09-01T00:00:00.000Z'),
+        endDate: new Date('2027-07-31T00:00:00.000Z'),
+        isActive: true,
+      }),
+    },
   };
 
   const moduleRef = await Test.createTestingModule({
@@ -128,6 +196,7 @@ export async function createEmpleadosServiceTestModule(
       EmpleadosService,
       ConstanciaService,
       ExcelUploadService,
+      EmployeeUpsertService,
       { provide: getRepositoryToken(Employee), useValue: mocks.employeeRepo },
       { provide: getRepositoryToken(Schedule), useValue: mocks.scheduleRepo },
       { provide: getRepositoryToken(Group), useValue: mocks.groupRepo },
@@ -138,6 +207,10 @@ export async function createEmpleadosServiceTestModule(
       { provide: CryptoService, useValue: mocks.cryptoService },
       { provide: DataSource, useValue: mocks.dataSource },
       { provide: ActivityService, useValue: mocks.activityService },
+      {
+        provide: AcademicPeriodsService,
+        useValue: mocks.academicPeriodsService,
+      },
     ],
   }).compile();
 

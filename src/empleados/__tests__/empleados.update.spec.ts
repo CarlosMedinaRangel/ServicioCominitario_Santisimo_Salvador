@@ -2,10 +2,16 @@ import { NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { EmpleadosService } from '../services/empleados.service';
 import { Employee } from '../entities/employee.entity';
+import {
+  EmployeePeriodAssignment,
+  EmployeeType,
+} from '../entities/employee-period-assignment.entity';
+import { AcademicPeriod } from '../../academic-periods/entities/academic-period.entity';
 import { Group } from '../entities/group.entity';
 import { Schedule } from '../entities/schedule.entity';
 import { ActivityService } from '../activity-service/activity-service.service';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
+import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { createMockEmployee } from '../../../test/fixtures/employee.fixture';
 import { createMockSchedule } from '../../../test/fixtures/schedule.fixture';
 import { createValidDto } from '../../../test/fixtures/dto-factory.helper';
@@ -21,10 +27,20 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
 
   const MOCK_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
 
+  const activePeriodFixture = {
+    id: 'period-active-id',
+    label: 'Septiembre 2026 - Julio 2027',
+    startDate: new Date('2026-09-01T00:00:00.000Z'),
+    endDate: new Date('2027-07-31T00:00:00.000Z'),
+    isActive: true,
+    createdAt: new Date('2026-09-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-09-01T00:00:00.000Z'),
+  } as AcademicPeriod;
+
   beforeEach(async () => {
     mockEntityManager = {
-      create: jest.fn((entityClass, dto) => dto),
-      save: jest.fn((entity) => Promise.resolve(entity)),
+      create: jest.fn((_, dto) => dto),
+      save: jest.fn((_, entity) => Promise.resolve(entity ?? _)),
       findOne: jest.fn(),
       find: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -66,15 +82,18 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
 
     it('should find employee by userId and delegate to update with employee.userId', async () => {
       const existingEmployee = createMockEmployee({ userId: MOCK_USER_ID });
+      const resolvedView = toEmployeeResponse(existingEmployee);
       (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(existingEmployee);
 
-      const updateSpy = jest.spyOn(service, 'update').mockResolvedValue(existingEmployee);
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue(resolvedView);
 
       const dto = createValidDto(UpdateEmpleadoDto, { position: 'Coordinador General' });
       const result = await service.updateByUserId(MOCK_USER_ID, dto);
 
       expect(updateSpy).toHaveBeenCalledWith(MOCK_USER_ID, dto);
-      expect(result).toBe(existingEmployee);
+      expect(result).toBe(resolvedView);
     });
   });
 
@@ -88,24 +107,37 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
     });
 
     it('should update scalar fields inside transaction and trigger activity logging', async () => {
+      const existingEntity = createMockEmployee({
+        userId: MOCK_USER_ID,
+        position: 'Docente Auxiliar',
+        hours_per_day: 4,
+        work_schedule: 'Medio Tiempo',
+      });
       const existingEmployee = Object.assign(
-        createMockEmployee({
-          userId: MOCK_USER_ID,
-          position: 'Docente Auxiliar',
-          hours_per_day: 4,
-          work_schedule: 'Medio Tiempo',
-        }),
+        toEmployeeResponse(existingEntity),
         { digitalIdToken: 'SS-EDID:v1:mock.token' },
       );
 
       jest.spyOn(service, 'findOne').mockResolvedValue(existingEmployee);
 
-      const updatedEmployee = {
-        ...existingEmployee,
+      const updatedEntity = createMockEmployee({
+        userId: MOCK_USER_ID,
         position: 'Profesor Titular',
         hours_per_day: 8,
-      };
-      (mockEntityManager.findOne as jest.Mock).mockResolvedValue(updatedEmployee);
+        work_schedule: 'Medio Tiempo',
+      });
+
+      (mockEntityManager.findOne as jest.Mock).mockImplementation(
+        async (entityClass: unknown, opts?: { relations?: unknown }) => {
+          if (entityClass === AcademicPeriod) return activePeriodFixture;
+          if (entityClass === EmployeePeriodAssignment)
+            return existingEntity.periodAssignments?.[0] ?? null;
+          if (entityClass === Employee) {
+            return opts?.relations ? updatedEntity : existingEntity;
+          }
+          return null;
+        },
+      );
 
       const result = await service.update(
         MOCK_USER_ID,
@@ -116,10 +148,10 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
       );
 
       expect(mockDataSource.transaction).toHaveBeenCalled();
-      expect(mockEntityManager.update).toHaveBeenCalledWith(
-        Employee,
-        { userId: MOCK_USER_ID },
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
+        EmployeePeriodAssignment,
         expect.objectContaining({
+          employeeType: EmployeeType.DOCENTE,
           position: 'Profesor Titular',
           hours_per_day: 8,
         }),
@@ -130,24 +162,34 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
           expect.objectContaining({ tipo: 'Actualización Laboral' }),
         ]),
       );
-      expect(result).toBe(updatedEmployee);
+      expect(result?.position).toBe('Profesor Titular');
+      expect(result?.hours_per_day).toBe(8);
     });
 
     it('should delete orphaned schedules when omitted from incoming schedules array', async () => {
+      const existingEntity = createMockEmployee({ userId: MOCK_USER_ID });
       const existingEmployee = Object.assign(
-        createMockEmployee({ userId: MOCK_USER_ID }),
+        toEmployeeResponse(existingEntity),
         { digitalIdToken: 'SS-EDID:v1:mock.token' },
       );
       jest.spyOn(service, 'findOne').mockResolvedValue(existingEmployee);
 
       const oldSchedule = createMockSchedule({ id: 'old-schedule-id', nombre: 'Física', aula: 'Laboratorio' });
-      (mockEntityManager.find as jest.Mock).mockResolvedValueOnce([oldSchedule]); // existing schedules
-      (mockEntityManager.findOne as jest.Mock).mockResolvedValue(existingEmployee);
+      (mockEntityManager.findOne as jest.Mock).mockImplementation(
+        async (entityClass: unknown) => {
+          if (entityClass === AcademicPeriod) return activePeriodFixture;
+          if (entityClass === EmployeePeriodAssignment)
+            return existingEntity.periodAssignments?.[0] ?? null;
+          if (entityClass === Employee) return existingEntity;
+          return null;
+        },
+      );
+      (mockEntityManager.find as jest.Mock).mockResolvedValueOnce([oldSchedule]);
 
       await service.update(
         MOCK_USER_ID,
         createValidDto(UpdateEmpleadoDto, {
-          schedules: [], // All schedules removed
+          schedules: [],
         }),
       );
 

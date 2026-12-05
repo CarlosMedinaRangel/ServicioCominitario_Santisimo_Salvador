@@ -1,4 +1,8 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -164,8 +168,8 @@ describe('AuthService - Profiles, Status & Updates', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should throw UnauthorizedException if non-admin supplies incorrect currentPassword', async () => {
-      (bcrypt.compareSync as jest.Mock).mockReturnValue(false);
+    it('should throw BadRequestException if user supplies incorrect currentPassword', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
       const requestingUser = createMockUser({ roles: [ValidRoles.user] });
 
       await expect(
@@ -176,7 +180,7 @@ describe('AuthService - Profiles, Status & Updates', () => {
           { currentPassword: 'WrongPassword', newPassword: 'NewPassword123!' },
           requestingUser,
         ),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should allow admin to change password without supplying currentPassword', async () => {
@@ -218,6 +222,35 @@ describe('AuthService - Profiles, Status & Updates', () => {
         ]),
       );
       expect(result).toBeDefined();
+    });
+
+    it('should forbid another admin from editing a super-user account while allowing self-update', async () => {
+      const superAdmin = createMockAdminUser({
+        id: 'super-admin-id',
+        roles: [ValidRoles.superUser],
+      });
+      const otherAdmin = createMockAdminUser({
+        id: 'other-admin-id',
+        roles: [ValidRoles.admin],
+      });
+      (mockUserRepo.findOne as jest.Mock).mockResolvedValue({ ...superAdmin });
+
+      await expect(
+        service.update('super-admin-id', undefined, undefined, { fullName: 'Interceptado' }, otherAdmin),
+      ).rejects.toThrow(ForbiddenException);
+
+      (mockUserRepo.preload as jest.Mock).mockImplementation(async (entity) => ({
+        ...superAdmin,
+        ...entity,
+      }));
+      const selfUpdated = await service.update(
+        'super-admin-id',
+        undefined,
+        undefined,
+        { fullName: 'Administrador del Sistema Actualizado' },
+        superAdmin,
+      );
+      expect(selfUpdated.fullName).toBe('Administrador del Sistema Actualizado');
     });
   });
 });

@@ -10,12 +10,24 @@ describe('EmpleadosService - Pagination & Counts', () => {
   let service: EmpleadosService;
   let mockEmployeeRepo: MockType<Repository<Employee>>;
   let mockUserRepo: MockType<Repository<User>>;
+  let mockQb: Record<string, jest.Mock>;
 
   beforeEach(async () => {
+    mockQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn(),
+      getMany: jest.fn(),
+    };
+
     mockEmployeeRepo = {
       find: jest.fn(),
       findAndCount: jest.fn(),
       count: jest.fn(),
+      createQueryBuilder: jest.fn(() => mockQb),
     };
 
     mockUserRepo = {
@@ -35,23 +47,27 @@ describe('EmpleadosService - Pagination & Counts', () => {
         createMockEmployee({ user: createMockUser({ isActive: true }) }),
       ];
 
-      (mockEmployeeRepo.findAndCount as jest.Mock).mockResolvedValue([mockList, 35]);
+      mockQb.getManyAndCount.mockResolvedValue([mockList, 35]);
 
-      const result = await service.findAll(undefined, 1, 20);
+      const result = (await service.findAll(undefined, 1, 20)) as {
+        data: Array<{ userId: string }>;
+        total: number;
+        page: number;
+        totalPages: number;
+      };
 
-      expect(mockEmployeeRepo.findAndCount).toHaveBeenCalledWith({
-        where: { user: { isActive: true } },
-        relations: { user: true },
-        skip: 0,
-        take: 20,
-      });
+      expect(mockQb.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQb.skip).toHaveBeenCalledWith(0);
+      expect(mockQb.take).toHaveBeenCalledWith(20);
 
-      expect(result).toEqual({
-        data: mockList,
-        total: 35,
-        page: 1,
-        totalPages: 2,
-      });
+      expect(result.total).toBe(35);
+      expect(result.page).toBe(1);
+      expect(result.totalPages).toBe(2);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].userId).toBe(mockList[0].userId);
     });
 
     it('should calculate skip and take correctly for page 3 with limit 10', async () => {
@@ -59,23 +75,22 @@ describe('EmpleadosService - Pagination & Counts', () => {
         createMockEmployee({ user: createMockUser({ isActive: true }) }),
       ];
 
-      (mockEmployeeRepo.findAndCount as jest.Mock).mockResolvedValue([mockList, 25]);
+      mockQb.getManyAndCount.mockResolvedValue([mockList, 25]);
 
-      const result = await service.findAll('all', 3, 10);
+      const result = (await service.findAll('all', 3, 10)) as {
+        data: Array<{ userId: string }>;
+        total: number;
+        page: number;
+        totalPages: number;
+      };
 
-      expect(mockEmployeeRepo.findAndCount).toHaveBeenCalledWith({
-        where: {},
-        relations: { user: true },
-        skip: 20,
-        take: 10,
-      });
+      expect(mockQb.skip).toHaveBeenCalledWith(20);
+      expect(mockQb.take).toHaveBeenCalledWith(10);
 
-      expect(result).toEqual({
-        data: mockList,
-        total: 25,
-        page: 3,
-        totalPages: 3,
-      });
+      expect(result.total).toBe(25);
+      expect(result.page).toBe(3);
+      expect(result.totalPages).toBe(3);
+      expect(result.data).toHaveLength(1);
     });
 
     it('should filter by inactive employees when status="inactive"', async () => {
@@ -83,23 +98,24 @@ describe('EmpleadosService - Pagination & Counts', () => {
         createMockEmployee({ user: createMockUser({ isActive: false }) }),
       ];
 
-      (mockEmployeeRepo.findAndCount as jest.Mock).mockResolvedValue([mockList, 8]);
+      mockQb.getManyAndCount.mockResolvedValue([mockList, 8]);
 
-      const result = await service.findAll('inactive', 1, 10);
+      const result = (await service.findAll('inactive', 1, 10)) as {
+        data: Array<{ userId: string }>;
+        total: number;
+        page: number;
+        totalPages: number;
+      };
 
-      expect(mockEmployeeRepo.findAndCount).toHaveBeenCalledWith({
-        where: { user: { isActive: false } },
-        relations: { user: true },
-        skip: 0,
-        take: 10,
-      });
+      expect(mockQb.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: false },
+      );
+      expect(mockQb.skip).toHaveBeenCalledWith(0);
+      expect(mockQb.take).toHaveBeenCalledWith(10);
 
-      expect(result).toEqual({
-        data: mockList,
-        total: 8,
-        page: 1,
-        totalPages: 1,
-      });
+      expect(result.total).toBe(8);
+      expect(result.totalPages).toBe(1);
     });
   });
 
@@ -109,16 +125,16 @@ describe('EmpleadosService - Pagination & Counts', () => {
         createMockEmployee({ user: createMockUser({ isActive: true }) }),
       ];
 
-      (mockEmployeeRepo.find as jest.Mock).mockResolvedValue(mockList);
+      mockQb.getMany.mockResolvedValue(mockList);
 
       const result = await service.findAll();
 
-      expect(mockEmployeeRepo.find).toHaveBeenCalledWith({
-        where: { user: { isActive: true } },
-        relations: { user: true },
-      });
+      expect(mockQb.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: true },
+      );
       expect(Array.isArray(result)).toBe(true);
-      expect(result).toBe(mockList);
+      expect(result).toHaveLength(1);
     });
   });
 

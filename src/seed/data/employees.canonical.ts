@@ -1,4 +1,5 @@
 import { Employee } from '../../empleados/entities/employee.entity';
+import { EmployeeType } from '../../empleados/entities/employee-period-assignment.entity';
 import { EntityData } from '../../common/types/entity-data.type';
 import {
   CANONICAL_ELENA_USER,
@@ -27,81 +28,111 @@ import {
 
 export const CANONICAL_ELENA_EMPLOYEE = {
   userId: CANONICAL_ELENA_USER.id,
-  position: 'Docente Titular',
   start_date: new Date('2018-09-01T00:00:00.000Z'),
-  work_time: '08:00:00',
-  hours_per_day: 8,
-  work_schedule: 'Lunes a Viernes, 8am - 4pm',
   user: CANONICAL_ELENA_USER,
+  periodAssignments: [],
   schedules: [],
   groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
+
+export const CANONICAL_ELENA_ASSIGNMENT = {
+  employeeType: EmployeeType.DOCENTE,
+  position: 'Docente Titular',
+  work_time: '08:00:00',
+  hours_per_day: 8,
+  work_schedule: 'Lunes a Viernes, 8am - 4pm',
+};
 
 export const CANONICAL_CARLOS_EMPLOYEE = {
   userId: CANONICAL_CARLOS_USER.id,
-  position: 'Profesor de Matemáticas',
   start_date: new Date('2020-02-15T00:00:00.000Z'),
+  user: CANONICAL_CARLOS_USER,
+  periodAssignments: [],
+  schedules: [],
+  groups: [],
+  activities: [],
+} satisfies EntityData<Employee>;
+
+export const CANONICAL_CARLOS_ASSIGNMENT = {
+  employeeType: EmployeeType.DOCENTE,
+  position: 'Profesor de Matemáticas',
   work_time: '07:30:00',
   hours_per_day: 8,
   work_schedule: 'Lunes a Viernes, 7:30am - 3:30pm',
-  user: CANONICAL_CARLOS_USER,
-  schedules: [],
-  groups: [],
-  activities: [],
-} satisfies EntityData<Employee>;
+};
 
 export const CANONICAL_ANA_EMPLOYEE = {
   userId: CANONICAL_ANA_USER.id,
-  position: 'Coordinadora Académica',
   start_date: new Date('2022-06-01T00:00:00.000Z'),
-  work_time: '08:00:00',
-  hours_per_day: 8,
-  work_schedule: 'Lunes a Viernes, 8am - 4pm',
   user: CANONICAL_ANA_USER,
+  periodAssignments: [],
   schedules: [],
   groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
+
+export const CANONICAL_ANA_ASSIGNMENT = {
+  employeeType: EmployeeType.DOCENTE,
+  position: 'Coordinadora Académica',
+  work_time: '08:00:00',
+  hours_per_day: 8,
+  work_schedule: 'Lunes a Viernes, 8am - 4pm',
+};
 
 export const CANONICAL_INACTIVE_EMPLOYEE = {
   userId: CANONICAL_INACTIVE_USER.id,
-  position: 'Docente Suplente',
   start_date: new Date('2021-01-10T00:00:00.000Z'),
+  user: CANONICAL_INACTIVE_USER,
+  periodAssignments: [],
+  schedules: [],
+  groups: [],
+  activities: [],
+} satisfies EntityData<Employee>;
+
+export const CANONICAL_INACTIVE_ASSIGNMENT = {
+  employeeType: EmployeeType.DOCENTE,
+  position: 'Docente Suplente',
   work_time: '07:00:00',
   hours_per_day: 4,
   work_schedule: 'Lunes y Miércoles, 7am - 11am',
-  user: CANONICAL_INACTIVE_USER,
-  schedules: [],
-  groups: [],
-  activities: [],
-} satisfies EntityData<Employee>;
+};
 
 export const CANONICAL_SUSSY_EMPLOYEE = {
   userId: CANONICAL_SUSSY_USER.id,
-  position: 'Directora',
   start_date: new Date('2015-09-01T00:00:00.000Z'),
-  work_time: '08:00:00',
-  hours_per_day: 8,
-  work_schedule: 'Lunes a Viernes, 8am - 4pm',
   user: CANONICAL_SUSSY_USER,
+  periodAssignments: [],
   schedules: [],
   groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
-export const CANONICAL_RONALD_EMPLOYEE = {
-  userId: CANONICAL_RONALD_USER.id,
-  position: 'Rector Administrativo',
-  start_date: new Date('2017-09-01T00:00:00.000Z'),
+export const CANONICAL_SUSSY_ASSIGNMENT = {
+  employeeType: EmployeeType.ADMINISTRATIVO,
+  position: 'Directora',
   work_time: '08:00:00',
   hours_per_day: 8,
   work_schedule: 'Lunes a Viernes, 8am - 4pm',
+};
+
+export const CANONICAL_RONALD_EMPLOYEE = {
+  userId: CANONICAL_RONALD_USER.id,
+  start_date: new Date('2017-09-01T00:00:00.000Z'),
   user: CANONICAL_RONALD_USER,
+  periodAssignments: [],
   schedules: [],
   groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
+
+export const CANONICAL_RONALD_ASSIGNMENT = {
+  employeeType: EmployeeType.ADMINISTRATIVO,
+  position: 'Rector Administrativo',
+  work_time: '08:00:00',
+  hours_per_day: 8,
+  work_schedule: 'Lunes a Viernes, 8am - 4pm',
+};
 
 export const CANONICAL_EMPLOYEES = {
   elena: CANONICAL_ELENA_EMPLOYEE,

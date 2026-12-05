@@ -1,2 +1,6 @@
 export { type JwtPayload } from './jwt-payload';
-export { ValidRoles } from './valid-roles';
+export {
+  ValidRoles,
+  hasAdminAccess,
+  isSuperUserRole,
+} from './valid-roles';

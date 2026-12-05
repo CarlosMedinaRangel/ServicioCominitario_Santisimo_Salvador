@@ -18,12 +18,11 @@ import {
   RecipientType,
 } from 'src/documents/entities/document-verification.entity';
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
+import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
+import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 
 export interface ConstanciaOptions {
   month?: string;
-  employerName?: string;
-  employerPosition?: string;
-  employerCompany?: string;
   documentId?: string;
   documentType?: DocumentType;
   issuedByUser?: User;
@@ -42,6 +41,7 @@ export class ConstanciaService {
     private readonly documentsService: DocumentsService,
     private readonly cryptoService: CryptoService,
     private readonly activityService: ActivityService,
+    private readonly academicPeriodsService: AcademicPeriodsService,
   ) {}
 
   private async findEmployee(id: string): Promise<Employee> {
@@ -52,7 +52,10 @@ export class ConstanciaService {
     if (uuidRegex.test(id)) {
       employee = await this.employeeRepository.findOne({
         where: { userId: id },
-        relations: { user: true },
+        relations: {
+          user: true,
+          periodAssignments: { academicPeriod: true },
+        },
       });
     }
 
@@ -67,7 +70,10 @@ export class ConstanciaService {
       if (user) {
         employee = await this.employeeRepository.findOne({
           where: { userId: user.id },
-          relations: { user: true },
+          relations: {
+            user: true,
+            periodAssignments: { academicPeriod: true },
+          },
         });
       }
     }
@@ -79,7 +85,9 @@ export class ConstanciaService {
     return employee;
   }
 
-  private async resolveInstitutionalSignatories(): Promise<{
+  private async resolveInstitutionalSignatories(
+    activePeriodId?: string,
+  ): Promise<{
     director: { name: string; position: string };
     rector: { name: string; position: string };
   }> {
@@ -95,14 +103,21 @@ export class ConstanciaService {
     const candidates =
       (await this.employeeRepository.find({
         where: { user: { isActive: true } },
-        relations: { user: true },
+        relations: {
+          user: true,
+          periodAssignments: { academicPeriod: true },
+        },
       })) || [];
 
-    const directorEmp = candidates.find(
-      (e) => /^director/i.test(e.position?.trim() || '') && e.user?.fullName,
+    const resolved = candidates.map((e) =>
+      toEmployeeResponse(e, activePeriodId),
     );
-    const rectorEmp = candidates.find(
-      (e) => /rector.*administrativ/i.test(e.position?.trim() || '') && e.user?.fullName,
+    const directorEmp = resolved.find(
+      (e) => /^director/i.test(e.position.trim()) && e.user?.fullName,
+    );
+    const rectorEmp = resolved.find(
+      (e) =>
+        /rector.*administrativ/i.test(e.position.trim()) && e.user?.fullName,
     );
 
     return {
@@ -119,19 +134,21 @@ export class ConstanciaService {
     id: string,
     options?: ConstanciaOptions,
   ) {
+    const activePeriod =
+      await this.academicPeriodsService.findActiveOptional();
     const employee = await this.findEmployee(id);
+    const empView = toEmployeeResponse(employee, activePeriod?.id);
     const user = employee.user!;
-    const { director, rector } = await this.resolveInstitutionalSignatories();
+    const { director, rector } = await this.resolveInstitutionalSignatories(
+      activePeriod?.id,
+    );
 
-    const hasManualOverride = Boolean(options?.employerName);
-    const employerName = options?.employerName || director.name;
-    const employerPosition = options?.employerPosition || director.position;
-    const secondarySignerName = hasManualOverride ? undefined : rector.name;
-    const secondarySignerPosition = hasManualOverride ? undefined : rector.position;
-    const employerCompany = options?.employerCompany || 'U.E. Colegio Santísimo Salvador';
-    const issuedBySummary = hasManualOverride
-      ? `${employerName} (${employerPosition})`
-      : `${employerName} (${employerPosition}) / ${rector.name} (${rector.position})`;
+    const employerName = director.name;
+    const employerPosition = director.position;
+    const secondarySignerName = rector.name;
+    const secondarySignerPosition = rector.position;
+    const employerCompany = 'U.E. Colegio Santísimo Salvador';
+    const issuedBySummary = `${employerName} (${employerPosition}) / ${rector.name} (${rector.position})`;
 
     let docRecordId: string;
     let qrDataUrl: string;
@@ -184,9 +201,11 @@ export class ConstanciaService {
       isReused = true;
     } else {
       // La Constancia de Trabajo siempre aplica al período académico vigente, no a cortes mensuales
+      const activePeriodFilter =
+        activePeriod?.id || activePeriod?.label || undefined;
       const periodFilter =
         effectiveDocumentType === DocumentType.CONSTANCIA_TRABAJO
-          ? undefined
+          ? activePeriodFilter
           : options?.month;
 
       // 1. Verificar si ya existe un documento VÁLIDO emitido para este empleado y período
@@ -228,11 +247,17 @@ export class ConstanciaService {
           issuedByName: options?.issuedByUser?.fullName || issuedBySummary,
           metadata: {
             empresa: employerCompany,
-            cargo: employee.position,
-            horas: employee.hours_per_day,
-            horario: employee.work_schedule,
-            fechaInicio: employee.start_date,
-            mes: periodFilter || null,
+            cargo: empView.position,
+            employeeType: empView.employeeType,
+            horas: empView.hours_per_day,
+            horario: empView.work_schedule,
+            fechaInicio: empView.start_date,
+            academicPeriodId: activePeriod?.id || null,
+            anoEscolar: activePeriod?.label || null,
+            mes:
+              effectiveDocumentType === DocumentType.CONSTANCIA_TRABAJO
+                ? null
+                : options?.month || null,
             firmantes,
           },
         });
@@ -250,10 +275,10 @@ export class ConstanciaService {
       employerCompany,
       employeeName: user.fullName,
       employeeCedula: user.cedula || 'N/A',
-      employeePosition: employee.position,
-      employeeStartDate: employee.start_date,
-      employeeHours: employee.hours_per_day,
-      employeeWorkSchedule: employee.work_schedule,
+      employeePosition: empView.position,
+      employeeStartDate: empView.start_date,
+      employeeHours: empView.hours_per_day,
+      employeeWorkSchedule: empView.work_schedule,
       qrDataUrl,
       verificationId: docRecordId,
       issueDate: effectiveIssueDate,

@@ -16,7 +16,7 @@ import {
 } from '@nestjs/throttler';
 import { Reflector } from '@nestjs/core';
 import { User } from 'src/auth/entities/auth.entity';
-import { JwtPayload, ValidRoles } from 'src/auth/interfaces';
+import { JwtPayload, hasAdminAccess } from 'src/auth/interfaces';
 
 /**
  * Global rate-limiter guard that tracks authenticated requests by verified
@@ -91,7 +91,7 @@ export class RolePdfThrottleGuard implements CanActivate {
       .switchToHttp()
       .getRequest<{ user?: User; ip?: string }>();
     const user = req?.user;
-    const isAdmin = user?.roles?.includes(ValidRoles.admin) ?? false;
+    const isAdmin = hasAdminAccess(user?.roles);
     const limit = isAdmin ? 30 : 10;
     const ttlMs = 60_000;
     const key = user?.id

@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -9,12 +10,32 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import { ScheduleWithGroupsDto } from './schedule-with-groups.dto';
 
 export class CreateEmpleadoDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()
   userId!: string;
+
+  @ApiPropertyOptional({
+    example: '550e8400-e29b-41d4-a716-446655440001',
+    description: 'UUID del período académico destino (usa el activo si se omite)',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicPeriodId?: string;
+
+  @ApiPropertyOptional({
+    enum: EmployeeType,
+    default: EmployeeType.DOCENTE,
+    description: 'Clasificación estructural del empleado en el período',
+  })
+  @IsOptional()
+  @IsEnum(EmployeeType, {
+    message: 'employeeType debe ser DOCENTE, ADMINISTRATIVO u OBRERO',
+  })
+  employeeType?: EmployeeType;
 
   @ApiProperty({ example: 'Docente de Biología' })
   @IsString()

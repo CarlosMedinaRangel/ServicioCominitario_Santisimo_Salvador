@@ -2,6 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { EmpleadosService } from '../services/empleados.service';
 import { Employee } from '../entities/employee.entity';
+import {
+  EmployeePeriodAssignment,
+  EmployeeType,
+} from '../entities/employee-period-assignment.entity';
+import { AcademicPeriod } from '../../academic-periods/entities/academic-period.entity';
 import { User } from '../../auth/entities/auth.entity';
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
 import { createMockUser, MockType } from '../../../test/fixtures/user.fixture';
@@ -18,10 +23,20 @@ describe('EmpleadosService - Manual Creation (create)', () => {
 
   const MOCK_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
 
+  const activePeriodFixture = {
+    id: 'period-active-id',
+    label: 'Septiembre 2026 - Julio 2027',
+    startDate: new Date('2026-09-01T00:00:00.000Z'),
+    endDate: new Date('2027-07-31T00:00:00.000Z'),
+    isActive: true,
+    createdAt: new Date('2026-09-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-09-01T00:00:00.000Z'),
+  } as AcademicPeriod;
+
   beforeEach(async () => {
     mockEntityManager = {
-      create: jest.fn((entityClass, dto) => dto),
-      save: jest.fn((entity) => Promise.resolve(entity)),
+      create: jest.fn((_, dto) => dto),
+      save: jest.fn((_, entity) => Promise.resolve(entity ?? _)),
       findOne: jest.fn(),
     };
 
@@ -85,7 +100,13 @@ describe('EmpleadosService - Manual Creation (create)', () => {
       userId: MOCK_USER_ID,
       position: 'Docente de Ciencias',
     });
-    (mockEntityManager.findOne as jest.Mock).mockResolvedValue(expectedEmployee);
+    (mockEntityManager.findOne as jest.Mock).mockImplementation(
+      async (entityClass: unknown, opts?: { relations?: unknown }) => {
+        if (entityClass === AcademicPeriod) return activePeriodFixture;
+        if (entityClass === Employee && opts?.relations) return expectedEmployee;
+        return null;
+      },
+    );
 
     const result = await service.create(createDto);
 
@@ -94,11 +115,21 @@ describe('EmpleadosService - Manual Creation (create)', () => {
       Employee,
       expect.objectContaining({
         userId: MOCK_USER_ID,
+      }),
+    );
+    expect(mockEntityManager.create).toHaveBeenCalledWith(
+      EmployeePeriodAssignment,
+      expect.objectContaining({
+        employeeId: MOCK_USER_ID,
+        academicPeriodId: 'period-active-id',
+        employeeType: EmployeeType.DOCENTE,
         position: 'Docente de Ciencias',
         hours_per_day: 6,
       }),
     );
     expect(mockEntityManager.save).toHaveBeenCalled();
-    expect(result).toBe(expectedEmployee);
+    expect(result?.userId).toBe(expectedEmployee.userId);
+    expect(result?.position).toBe('Docente de Ciencias');
+    expect(result?.academicPeriodId).toBe('period-active-id');
   });
 });

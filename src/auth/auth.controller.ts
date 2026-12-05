@@ -11,6 +11,8 @@ import {
   UploadedFile,
   Patch,
   Param,
+  ParseUUIDPipe,
+  Query,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -25,10 +27,18 @@ import { RawHeader } from './Decorators/get-rawHeader.decorator';
 import { UserRoleGuard } from './guards/user-role/user-role.guard';
 import { RoleProtected } from './Decorators/role-protected.decorator';
 import { ValidRoles } from './interfaces';
+import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
+import {
+  SafeUserResponseDto,
+  UserGovernanceResponseDto,
+} from './dto/user-response.dto';
 import { Auth } from './Decorators/auth.decorator';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiOperation,
+  ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -72,6 +82,8 @@ export class AuthController {
   ) { }
 
   @Post('register')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @UseInterceptors(
     FileInterceptor('file', {
@@ -80,17 +92,21 @@ export class AuthController {
       limits: { fileSize: 2 * 1024 * 1024 }, //mb
     }),
   )
-  @ApiOperation({ summary: 'Registrar un nuevo usuario en el sistema' })
+  @ApiOperation({
+    summary: 'Registrar un nuevo usuario en el sistema (Solo Administrador)',
+  })
   @ApiResponse({
     status: 201,
     description: 'Usuario creado exitosamente',
-    type: User,
+    type: SafeUserResponseDto,
   })
   @ApiResponse({
     status: 400,
     description:
       'Bad Request. Error en las validaciones del DTO o el correo ya existe.',
   })
+  @ApiResponse({ status: 401, description: 'No autenticado.' })
+  @ApiResponse({ status: 403, description: 'Requiere rol de administrador.' })
   async createUser(
     @Body() createUserDto: CreateUserDto,
     @Res({ passthrough: true }) response: Response,
@@ -118,9 +134,24 @@ export class AuthController {
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Iniciar sesión y obtener token de acceso' })
+  @ApiBody({
+    type: LoginUserDto,
+    examples: {
+      admin: {
+        summary: 'Admin del Sistema (Seed)',
+        value: {
+          email: 'admin@santisimo.edu',
+          password: 'Admin123!',
+          turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+          rememberMe: true,
+        },
+      },
+    },
+  })
   @ApiResponse({
     status: 200,
     description: 'Login exitoso. Devuelve los datos del usuario (sin token en body).',
+    type: SafeUserResponseDto,
   })
   @ApiResponse({
     status: 401,
@@ -218,7 +249,7 @@ export class AuthController {
     status: 200,
     description:
       'Sesión válida. Devuelve los datos públicos del usuario autenticado (sin token en body ni metadatos internos).',
-    type: User,
+    type: SafeUserResponseDto,
   })
   @ApiResponse({
     status: 401,
@@ -240,6 +271,11 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Admin: actualizar perfil de cualquier usuario por ID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Perfil actualizado correctamente.',
+    type: SafeUserResponseDto,
   })
   async updateProfileById(
     @GetUser() requestingUser: User, // ← quien hace la petición
@@ -279,10 +315,16 @@ export class AuthController {
   )
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar mi propio perfil' })
+  @ApiResponse({
+    status: 200,
+    description: 'Perfil propio actualizado correctamente.',
+    type: SafeUserResponseDto,
+  })
   async updateMyProfile(
     @GetUser() user: User,
     @Body() updateUserDto: UpdateUserDto,
     @UploadedFile() file?: Express.Multer.File,
+    @Res({ passthrough: true }) response?: Response,
   ) {
     let secureUrl: string | undefined;
     let publicId: string | undefined;
@@ -296,12 +338,89 @@ export class AuthController {
       publicId = uploaded.publicId;
     }
 
-    return this.authService.update(
+    const updated = await this.authService.update(
       user.id,
       secureUrl,
       publicId,
       updateUserDto,
       user,
     );
+
+    if (
+      updateUserDto.newPassword &&
+      response &&
+      typeof this.authService.signSessionCookieToken === 'function'
+    ) {
+      const freshToken = await this.authService.signSessionCookieToken(user.id);
+      if (freshToken) {
+        response.cookie(COOKIE_NAME, freshToken, COOKIE_OPTIONS);
+      }
+    }
+
+    return updated;
+  }
+
+  @Get('users')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Listar usuarios registrados (Solo Administrador)',
+    description:
+      'Permite consultar usuarios pendientes sin ficha de empleado (?hasEmployee=false) o todos los usuarios para gestión de roles.',
+  })
+  @ApiQuery({
+    name: 'hasEmployee',
+    required: false,
+    enum: ['true', 'false'],
+    description: 'Filtrar usuarios según si poseen ficha de empleado asociada',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista segura de usuarios con flag hasEmployee.',
+    type: [UserGovernanceResponseDto],
+  })
+  @ApiResponse({ status: 401, description: 'No autenticado.' })
+  @ApiResponse({ status: 403, description: 'Requiere rol de administrador.' })
+  listUsers(
+    @Query('hasEmployee') hasEmployee?: string,
+  ): Promise<UserGovernanceResponseDto[]> {
+    const parsed =
+      hasEmployee === 'true'
+        ? true
+        : hasEmployee === 'false'
+          ? false
+          : undefined;
+    return this.authService.listUsers(parsed);
+  }
+
+  @Patch('users/:id/roles')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Actualizar roles de un usuario (Solo Administrador)',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', description: 'UUID del usuario' })
+  @ApiBody({ type: UpdateUserRolesDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Roles actualizados correctamente.',
+    type: SafeUserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'No se puede remover el rol al último administrador activo.',
+  })
+  @ApiResponse({ status: 401, description: 'No autenticado.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Auto-revocación no permitida o sin rol admin.',
+  })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado.' })
+  updateUserRoles(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUserRolesDto,
+    @GetUser() actor: User,
+  ): Promise<SafeUserResponseDto> {
+    return this.authService.updateUserRoles(id, dto.roles, actor);
   }
 }

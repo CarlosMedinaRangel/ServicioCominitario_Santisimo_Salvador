@@ -7,6 +7,12 @@ import {
   RecipientType,
   DocumentStatus,
 } from '../entities/document-verification.entity';
+import { DocumentVerificationRepository } from '../document-verification.repository';
+import {
+  EmployeePeriodAssignment,
+  EmployeeType,
+} from '../../empleados/entities/employee-period-assignment.entity';
+import { EmployeePeriodAssignmentRepository } from '../../empleados/repositories/employee-period-assignment.repository';
 import { User } from '../../auth/entities/auth.entity';
 import { CryptoService, QrTokenHeader } from '../../crypto/crypto.service';
 import { QrGeneratorService } from '../../crypto/qr-generator.service';
@@ -16,8 +22,9 @@ import { createMockDocumentVerification } from '../../../test/fixtures/document.
 
 describe('DocumentsService - Verification (verifyDocument)', () => {
   let service: DocumentsService;
-  let mockDocRepo: jest.Mocked<Partial<Repository<DocumentVerification>>>;
+  let mockDocRepo: jest.Mocked<Partial<DocumentVerificationRepository>>;
   let mockUserRepo: jest.Mocked<Partial<Repository<User>>>;
+  let mockAssignmentRepo: jest.Mocked<Partial<EmployeePeriodAssignmentRepository>>;
   let mockCryptoService: jest.Mocked<Partial<CryptoService>>;
   let mockQrGeneratorService: jest.Mocked<Partial<QrGeneratorService>>;
 
@@ -33,6 +40,13 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
       findOne: jest.fn(),
     };
 
+    mockAssignmentRepo = {
+      findForEmployee: jest.fn().mockResolvedValue({
+        employeeType: EmployeeType.DOCENTE,
+        position: 'Docente',
+      } as EmployeePeriodAssignment),
+    };
+
     mockCryptoService = {
       inspectToken: jest.fn(),
       decryptPayload: jest.fn(),
@@ -41,8 +55,9 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
     mockQrGeneratorService = {};
 
     service = new DocumentsService(
-      mockDocRepo as Repository<DocumentVerification>,
+      mockDocRepo as DocumentVerificationRepository,
       mockUserRepo as Repository<User>,
+      mockAssignmentRepo as EmployeePeriodAssignmentRepository,
       mockCryptoService as CryptoService,
       mockQrGeneratorService as QrGeneratorService,
     );
@@ -83,6 +98,10 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
     });
 
     it('should return COUNTERFEIT if user does not exist in DB', async () => {
+      (mockAssignmentRepo.findForEmployee as jest.Mock).mockResolvedValueOnce({
+        employeeType: EmployeeType.DOCENTE,
+        position: 'Coordinador Académico',
+      } as EmployeePeriodAssignment);
       (mockUserRepo.findOne as jest.Mock).mockResolvedValue(null);
 
       const result = await service.verifyDocument('SS-EDID:v1:fake');
@@ -93,6 +112,10 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
     });
 
     it('should return COUNTERFEIT if user exists but has no employee relation', async () => {
+      (mockAssignmentRepo.findForEmployee as jest.Mock).mockResolvedValueOnce({
+        employeeType: EmployeeType.DOCENTE,
+        position: 'Coordinador Académico',
+      } as EmployeePeriodAssignment);
       (mockUserRepo.findOne as jest.Mock).mockResolvedValue(
         createMockUser({
           id: 'user-uuid-999',
@@ -109,6 +132,10 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
     });
 
     it('should return REVOKED if user exists and is an employee, but isActive is false', async () => {
+      (mockAssignmentRepo.findForEmployee as jest.Mock).mockResolvedValueOnce({
+        employeeType: EmployeeType.DOCENTE,
+        position: 'Coordinador Académico',
+      } as EmployeePeriodAssignment);
       (mockUserRepo.findOne as jest.Mock).mockResolvedValue(
         createMockUser({
           id: 'user-uuid-999',
@@ -131,6 +158,10 @@ describe('DocumentsService - Verification (verifyDocument)', () => {
     });
 
     it('should return VALID with full profile data if user is an active employee', async () => {
+      (mockAssignmentRepo.findForEmployee as jest.Mock).mockResolvedValueOnce({
+        employeeType: EmployeeType.DOCENTE,
+        position: 'Coordinador Académico',
+      } as EmployeePeriodAssignment);
       (mockUserRepo.findOne as jest.Mock).mockResolvedValue(
         createMockUser({
           id: 'user-uuid-999',

@@ -3,12 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Employee } from '../empleados/entities/employee.entity';
+import { EmployeePeriodAssignment } from '../empleados/entities/employee-period-assignment.entity';
 import { Schedule } from '../empleados/entities/schedule.entity';
 import { Group } from '../empleados/entities/group.entity';
 import { Activity } from '../empleados/entities/activity.entity';
 import { User } from '../auth/entities/auth.entity';
+import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
 
+import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
 import { ScheduleSeeder } from './seeders/schedule.seeder';
@@ -18,8 +21,12 @@ import { DocumentSeeder } from './seeders/document.seeder';
 @Injectable()
 export class SeedService {
   constructor(
+    @InjectRepository(AcademicPeriod)
+    private readonly academicPeriodRepository: Repository<AcademicPeriod>,
     @InjectRepository(Employee)
     private readonly employeeRepository: Repository<Employee>,
+    @InjectRepository(EmployeePeriodAssignment)
+    private readonly assignmentRepository: Repository<EmployeePeriodAssignment>,
     @InjectRepository(Schedule)
     private readonly scheduleRepository: Repository<Schedule>,
     @InjectRepository(Group)
@@ -31,6 +38,7 @@ export class SeedService {
     @InjectRepository(DocumentVerification)
     private readonly docVerificationRepository: Repository<DocumentVerification>,
     private readonly configService: ConfigService,
+    private readonly academicPeriodSeeder: AcademicPeriodSeeder,
     private readonly userSeeder: UserSeeder,
     private readonly employeeSeeder: EmployeeSeeder,
     private readonly scheduleSeeder: ScheduleSeeder,
@@ -49,14 +57,16 @@ export class SeedService {
     await this.deleteTables();
 
     // 1. Ejecutar seeders en orden de dependencia relacional
+    const periods = await this.academicPeriodSeeder.run();
     const users = await this.userSeeder.run();
-    const employees = await this.employeeSeeder.run(users);
-    const schedules = await this.scheduleSeeder.run(employees);
+    const employees = await this.employeeSeeder.run(users, periods);
+    const schedules = await this.scheduleSeeder.run(employees, periods);
     const activities = await this.activitySeeder.run(employees);
     const documents = await this.documentSeeder.run(users, employees);
 
     return {
       message: 'Database seeded successfully',
+      academicPeriodsCount: 2,
       usersCount: 1 + 6 + users.bulk.length,
       employeesCount: 6 + employees.bulk.length,
       schedulesCount: schedules.schedulesCount,
@@ -72,7 +82,9 @@ export class SeedService {
     await this.activityRepository.query('DELETE FROM activities');
     await this.groupRepository.query('DELETE FROM groups');
     await this.scheduleRepository.query('DELETE FROM schedules');
+    await this.assignmentRepository.query('DELETE FROM employee_period_assignments');
     await this.employeeRepository.query('DELETE FROM employees');
+    await this.academicPeriodRepository.query('DELETE FROM academic_periods');
     await this.userRepository.query('DELETE FROM users');
   }
 }

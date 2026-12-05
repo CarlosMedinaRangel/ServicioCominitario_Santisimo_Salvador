@@ -132,3 +132,11 @@ Para probar los endpoints de autenticación (como `POST /api/auth/login`) en Swa
   - `bypass-dev-token`
 - **Comportamiento en Producción:** Cuando `NODE_ENV=production`, este bypass se desactiva estrictamente y se exige la validación del token real contra los servidores de Cloudflare.
 
+---
+
+## 🔒 Seguridad API y Contrato OpenAPI (`SafeUserResponseDto`)
+
+- **Registro privado institucional:** `POST /api/auth/register` y la gestión de usuarios/roles requieren rol `admin` (`@Auth(ValidRoles.admin)`).
+- **Proyección estricta de usuario (`SafeUserResponseDto` / `toSafeUser`):** Ningún endpoint ni DTO de respuesta (ej. `EmployeeResponseDto`) debe exponer o referenciar la entidad cruda `User`.
+- **Ocultación de columnas sensibles y relaciones circulares:** Todo campo interno/sensible (`password`, `tokenVersion`, `publicId`, `verificationCode`, etc.) usa `{ select: false }` + `@ApiHideProperty()`, y las relaciones TypeORM inversas/no serializadas declaran `@ApiHideProperty()` para mantener `/docs` limpio y fiel a las respuestas reales. Swagger `/docs` permanece deshabilitado cuando `NODE_ENV=production`.
+

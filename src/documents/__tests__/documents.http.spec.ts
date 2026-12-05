@@ -12,6 +12,8 @@ import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { DocumentsController } from '../documents.controller';
 import { DocumentsService } from '../documents.service';
+import { DocumentVerificationRepository } from '../document-verification.repository';
+import { EmployeePeriodAssignmentRepository } from '../../empleados/repositories/employee-period-assignment.repository';
 import { CryptoService } from '../../crypto/crypto.service';
 import { QrGeneratorService } from '../../crypto/qr-generator.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -389,7 +391,12 @@ describe('DocumentsController + Real DocumentsService + UserRoleGuard (Non-Mocke
       providers: [
         DocumentsService,
         { provide: getRepositoryToken(DocumentVerification), useValue: mockDocRepo },
+        { provide: DocumentVerificationRepository, useValue: mockDocRepo },
         { provide: getRepositoryToken(require('../../auth/entities/auth.entity').User), useValue: {} },
+        {
+          provide: EmployeePeriodAssignmentRepository,
+          useValue: { findForEmployee: jest.fn().mockResolvedValue(null) },
+        },
         { provide: CryptoService, useValue: {} },
         { provide: QrGeneratorService, useValue: {} },
         Reflector,

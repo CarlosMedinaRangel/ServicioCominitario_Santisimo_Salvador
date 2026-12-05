@@ -138,18 +138,19 @@ src/[module]/
 
 ### Controller Rules
 - Every mutation needs `@Auth()` for authentication.
-- Admin-only routes: `@Auth(ValidRoles.admin)` or `@RoleProtected(ValidRoles.admin)`.
+- Admin-only routes: `@Auth(ValidRoles.admin)` or `@RoleProtected(ValidRoles.admin)`. In particular, account creation (`POST /auth/register`), user listing/roles, and system maintenance endpoints MUST be admin-only — only authentication (`login`, `logout`) is public.
 - DTOs with class-validator: `whitelist: true`, `forbidNonWhitelisted: true`.
 - Action-based `@Post()` endpoints (`login`, `logout`, `verify`) MUST explicitly declare `@HttpCode(HttpStatus.OK)`. By default, NestJS returns `201 Created` for POST, which violates the OpenAPI `@ApiResponse({ status: 200 })` contract.
-- Swagger decorators on all endpoints.
-- Swagger mounts at `/docs`, NOT `/api`.
+- Swagger decorators on all endpoints. Never declare raw TypeORM entities (especially `User` or entities referencing `User`) in `@ApiResponse({ type: ... })` or nested Response DTO properties — always reference safe projection DTOs such as `SafeUserResponseDto`, `UserGovernanceResponseDto`, or `EmployeeResponseDto`.
+- Swagger mounts at `/docs`, NOT `/api` (and is strictly disabled when `NODE_ENV === 'production'`).
 
 ### Entity Rules
 - Primary keys: UUID (auto-generated).
 - Soft delete: `isActive` boolean on User entity. Never hard-delete.
 - Timestamps: `@CreateDateColumn()`, `@UpdateDateColumn()`.
-- Relations: Explicit `@ManyToOne`, `@OneToMany`. In entity TypeScript definitions, declare relation properties with `?:` optionality (e.g. `employee?: Employee;`), reflecting that relations are not loaded unless explicitly joined.
-- **Universal Sensitive Column Rule**: Any column containing credentials, security counters, internal state, financial data, or confidential records across ALL entities (present and future: `User`, `Employee`, `Student`, etc.) MUST declare `{ select: false }` by default and omit `@ApiProperty`. They may ONLY be fetched via explicit query selection (`select: { ... }` or `addSelect()`) in authorized business flows. This provides dual-layer defense: database-level exclusion plus API allowlist mapping.
+- Relations: Explicit `@ManyToOne`, `@OneToMany`. In entity TypeScript definitions, declare relation properties with `?:` optionality (e.g. `employee?: Employee;`), reflecting that relations are not loaded unless explicitly joined. Declare `@ApiHideProperty()` on inverse/unserialized relations (e.g. `Schedule.employee`, `Group.schedule`, `DocumentVerification.recipientUser`, `User.employee`) so the `@nestjs/swagger` plugin in `nest-cli.json` never exposes circular graphs or unloaded `User` trees.
+- **Swagger CLI Plugin (`nest-cli.json`)**: Since `classValidatorShim` and `introspectComments` are active, TypeScript optionality (`prop?: T`) and `@IsOptional()` already infer `required: false` in Swagger without requiring `@ApiPropertyOptional()`. Avoid cluttering ORM entities with redundant `@ApiProperty`; reserve explicit `@ApiProperty` only for Response/Input DTO metadata (`example`, `enum`, `nullable`) where needed.
+- **Universal Sensitive Column Rule**: Any column containing credentials, security counters, internal state, financial data, verification secrets, or confidential records across ALL entities (present and future: `User`, `Employee`, `DocumentVerification`, `PayrollSnapshot`, `Student`, etc.) MUST declare `{ select: false }` by default, `@ApiHideProperty()`, and omit `@ApiProperty`. They may ONLY be fetched via explicit query selection (`select: { ... }` or `addSelect()`) in authorized business flows. This provides dual-layer defense: database-level exclusion plus API allowlist mapping (and Swagger hiding under `@nestjs/swagger` plugin).
 
 ---
 

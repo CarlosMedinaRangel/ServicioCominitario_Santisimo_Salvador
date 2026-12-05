@@ -24,6 +24,7 @@ import { ConstanciaService } from './services/constancia.service';
 import { ExcelUploadService } from './services/excel-upload.service';
 import { CreateEmpleadoDto } from './dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from './dto/update-empleado.dto';
+import { EmployeeResponseDto } from './dto/employee-response.dto';
 import type { Response } from 'express';
 import {
   ApiOperation,
@@ -40,7 +41,7 @@ import { Employee } from './entities/employee.entity';
 import { Auth } from 'src/auth/Decorators/auth.decorator';
 import { RoleProtected } from 'src/auth/Decorators/role-protected.decorator';
 import { UserRoleGuard } from 'src/auth/guards/user-role/user-role.guard';
-import { ValidRoles } from 'src/auth/interfaces';
+import { ValidRoles, hasAdminAccess } from 'src/auth/interfaces';
 import { RolePdfThrottleGuard } from 'src/common/guards/user-throttler.guard';
 
 import 'multer';
@@ -58,7 +59,7 @@ export class EmpleadosController {
   ) {}
 
   private assertSelfOrAdmin(targetId: string, user: User): void {
-    const isAdmin = user.roles?.includes(ValidRoles.admin);
+    const isAdmin = hasAdminAccess(user.roles);
     if (isAdmin) return;
     if (targetId === user.id) return;
 
@@ -81,7 +82,7 @@ export class EmpleadosController {
   @ApiResponse({
     status: 201,
     description: 'Empleado creado exitosamente',
-    type: Employee,
+    type: EmployeeResponseDto,
   })
   @ApiResponse({
     status: 400,
@@ -111,6 +112,11 @@ export class EmpleadosController {
         mapping: {
           type: 'string',
           description: 'JSON con el mapeo: {"campo": "indice_columna", ...}',
+        },
+        academicPeriodId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'UUID opcional del período académico destino (usa el activo si se omite)',
         },
         sheetName: {
           type: 'string',
@@ -156,6 +162,7 @@ export class EmpleadosController {
     )
     file: Express.Multer.File,
     @Body('mapping') mappingRaw: string,
+    @Body('academicPeriodId') academicPeriodId?: string,
   ) {
     let mapping: Record<string, number>;
     try {
@@ -169,13 +176,24 @@ export class EmpleadosController {
         'El campo "mapping" debe ser un JSON válido',
       );
     }
-    return this.excelUploadService.uploadFile(file, mapping);
+    return this.excelUploadService.uploadFile(file, mapping, academicPeriodId);
   }
 
   @Patch('me')
-  @Auth() // cualquier usuario autenticado, sin rol
-  @ApiOperation({ summary: 'Actualizar mis propios datos de empleado' })
-  @ApiResponse({ status: 200, description: 'Datos actualizados correctamente' })
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Actualizar mis propios datos de empleado (Solo Administrador)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Datos actualizados correctamente',
+    type: EmployeeResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Requiere rol de administrador.',
+  })
   @ApiResponse({
     status: 404,
     description: 'No tienes datos de empleado registrados',
@@ -218,10 +236,21 @@ export class EmpleadosController {
     required: false,
     description: 'Filtro por cargo institucional',
   })
+  @ApiQuery({
+    name: 'employeeType',
+    required: false,
+    enum: ['DOCENTE', 'ADMINISTRATIVO', 'OBRERO'],
+    description: 'Filtro por clasificación estructural de empleado',
+  })
+  @ApiQuery({
+    name: 'academicPeriodId',
+    required: false,
+    description: 'UUID del período académico para resolver asignaciones',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de empleados obtenida con éxito.',
-    type: [Employee],
+    type: [EmployeeResponseDto],
   })
   findAll(
     @Query('status') status?: string,
@@ -229,11 +258,18 @@ export class EmpleadosController {
     @Query('limit') limit?: number,
     @Query('search') search?: string,
     @Query('position') position?: string,
+    @Query('employeeType') employeeType?: string,
+    @Query('academicPeriodId') academicPeriodId?: string,
   ) {
-    if (search !== undefined || position !== undefined) {
-      return this.empleadosService.findAll(status, page, limit, search, position);
-    }
-    return this.empleadosService.findAll(status, page, limit);
+    return this.empleadosService.findAll(
+      status,
+      page,
+      limit,
+      search,
+      position,
+      employeeType,
+      academicPeriodId,
+    );
   }
 
   @Get(':id')
@@ -245,44 +281,71 @@ export class EmpleadosController {
     description: 'UUID del usuario, cédula o nombre del empleado',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
+  @ApiQuery({
+    name: 'academicPeriodId',
+    required: false,
+    description: 'UUID del período académico a consultar (default: activo)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Empleado encontrado con éxito.',
-    type: Employee,
+    type: EmployeeResponseDto,
   })
   @ApiResponse({
     status: 404,
     description: 'Empleado no encontrado.',
   })
-  findOne(@Param('id') id: string, @GetUser() user: User) {
+  findOne(
+    @Param('id') id: string,
+    @GetUser() user: User,
+    @Query('academicPeriodId') academicPeriodId?: string,
+  ) {
     this.assertSelfOrAdmin(id, user);
-    return this.empleadosService.findOne(id);
+    return this.empleadosService.findOne(id, academicPeriodId);
   }
 
   @Get(':id/schedules')
   @Auth()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener horarios de un empleado' })
+  @ApiQuery({
+    name: 'academicPeriodId',
+    required: false,
+    description: 'UUID opcional del período académico (default: activo)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Horarios del empleado.',
   })
-  findSchedules(@Param('id') id: string, @GetUser() user: User) {
+  findSchedules(
+    @Param('id') id: string,
+    @GetUser() user: User,
+    @Query('academicPeriodId') academicPeriodId?: string,
+  ) {
     this.assertSelfOrAdmin(id, user);
-    return this.empleadosService.findSchedules(id);
+    return this.empleadosService.findSchedules(id, academicPeriodId);
   }
 
   @Get(':id/groups')
   @Auth()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener grupos de un empleado' })
+  @ApiQuery({
+    name: 'academicPeriodId',
+    required: false,
+    description: 'UUID opcional del período académico (default: activo)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Grupos del empleado.',
   })
-  findGroups(@Param('id') id: string, @GetUser() user: User) {
+  findGroups(
+    @Param('id') id: string,
+    @GetUser() user: User,
+    @Query('academicPeriodId') academicPeriodId?: string,
+  ) {
     this.assertSelfOrAdmin(id, user);
-    return this.empleadosService.findGroups(id);
+    return this.empleadosService.findGroups(id, academicPeriodId);
   }
 
   @Get(':id/activities')
@@ -314,26 +377,8 @@ export class EmpleadosController {
   @ApiQuery({
     name: 'month',
     required: false,
-    description: 'Mes en formato YYYY-MM para incluir actividades del periodo',
+    description: 'Mes en formato YYYY-MM (reservado para comprobantes mensuales)',
     example: '2026-07',
-  })
-  @ApiQuery({
-    name: 'employerName',
-    required: false,
-    description: 'Nombre de quien firma (default: Carlos Medina)',
-    example: 'Maria Lopez',
-  })
-  @ApiQuery({
-    name: 'employerPosition',
-    required: false,
-    description: 'Cargo de quien firma (default: Director)',
-    example: 'Subdirectora',
-  })
-  @ApiQuery({
-    name: 'employerCompany',
-    required: false,
-    description: 'Nombre de la institución (default: Santisimo Salvador)',
-    example: 'Colegio Santisimo Salvador',
   })
   @ApiQuery({
     name: 'documentId',
@@ -363,9 +408,6 @@ export class EmpleadosController {
     @Param('id') id: string,
     @GetUser() issuer: User,
     @Query('month') month?: string,
-    @Query('employerName') employerName?: string,
-    @Query('employerPosition') employerPosition?: string,
-    @Query('employerCompany') employerCompany?: string,
     @Query('documentId') documentId?: string,
     @Query('documentType', new ParseEnumPipe(DocumentType, { optional: true }))
     documentType?: DocumentType,
@@ -373,9 +415,6 @@ export class EmpleadosController {
     this.assertSelfOrAdmin(id, issuer);
     const pdfDoc = await this.constanciaService.ConstanciaEmpleadoByID(id, {
       month,
-      employerName,
-      employerPosition,
-      employerCompany,
       documentId,
       documentType,
       issuedByUser: issuer,
@@ -418,7 +457,7 @@ export class EmpleadosController {
   @ApiResponse({
     status: 200,
     description: 'Empleado actualizado correctamente.',
-    type: Employee,
+    type: EmployeeResponseDto,
   })
   @ApiResponse({
     status: 404,

@@ -1,6 +1,19 @@
 import { DeepPartial } from 'typeorm';
 import { Employee } from '../../src/empleados/entities/employee.entity';
+import { EmployeeType } from '../../src/empleados/entities/employee-period-assignment.entity';
 import { createMockUser, EntityData } from './user.fixture';
+
+export type EmployeeFixtureOverrides = (
+  | Partial<EntityData<Employee>>
+  | DeepPartial<Employee>
+) & {
+  position?: string;
+  employeeType?: EmployeeType;
+  work_time?: string;
+  hours_per_day?: number;
+  work_schedule?: string;
+  academicPeriodId?: string;
+};
 
 /**
  * Creates a mock Employee entity with sensible defaults for unit tests.
@@ -18,26 +31,55 @@ import { createMockUser, EntityData } from './user.fixture';
  * @returns An actual `Employee` instance conforming 100% to the TypeORM schema.
  */
 export function createMockEmployee(
-  overrides: Partial<EntityData<Employee>> | DeepPartial<Employee> = {},
+  overrides: EmployeeFixtureOverrides = {},
 ): Employee {
+  const {
+    position,
+    employeeType,
+    work_time,
+    hours_per_day,
+    work_schedule,
+    academicPeriodId,
+    ...entityOverrides
+  } = overrides;
+
   const defaultUserId =
-    'userId' in overrides && typeof overrides.userId === 'string'
-      ? overrides.userId
+    'userId' in entityOverrides && typeof entityOverrides.userId === 'string'
+      ? entityOverrides.userId
       : 'emp-uuid-mock-1';
 
   const defaultEmployeeData = {
     userId: defaultUserId,
-    position: 'Docente Titular',
     start_date: new Date('2020-01-15T00:00:00.000Z'),
-    work_time: '08:00:00',
-    hours_per_day: 8,
-    work_schedule: 'Lunes a Viernes, 7:00am - 1:00pm',
     user: createMockUser({ id: defaultUserId }),
+    periodAssignments: [
+      {
+        id: 'assign-default-id',
+        employeeId: defaultUserId,
+        academicPeriodId: academicPeriodId ?? 'period-active-id',
+        employeeType: employeeType ?? EmployeeType.DOCENTE,
+        position: position ?? 'Docente Titular',
+        work_time: work_time ?? '08:00:00',
+        hours_per_day: hours_per_day ?? 8,
+        work_schedule: work_schedule ?? 'Lunes a Viernes, 7:00am - 1:00pm',
+        academicPeriod: {
+          id: academicPeriodId ?? 'period-active-id',
+          label: 'Septiembre 2026 - Julio 2027',
+          startDate: new Date('2026-09-01T00:00:00.000Z'),
+          endDate: new Date('2027-07-31T00:00:00.000Z'),
+          isActive: true,
+          createdAt: new Date('2026-09-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-09-01T00:00:00.000Z'),
+        },
+        createdAt: new Date('2026-09-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-09-01T00:00:00.000Z'),
+      },
+    ],
     schedules: [],
     groups: [],
     activities: [],
   } satisfies EntityData<Employee>;
 
   const employee = new Employee();
-  return Object.assign(employee, defaultEmployeeData, overrides);
+  return Object.assign(employee, defaultEmployeeData, entityOverrides);
 }

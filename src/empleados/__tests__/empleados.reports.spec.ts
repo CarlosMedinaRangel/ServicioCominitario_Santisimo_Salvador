@@ -88,11 +88,7 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
 
     (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(mockEmployee);
 
-    const pdf = await service.ConstanciaEmpleadoByID(MOCK_UUID, {
-      employerName: 'Carlos Medina',
-      employerPosition: 'Director',
-      employerCompany: 'Colegio Santísimo Salvador',
-    });
+    const pdf = await service.ConstanciaEmpleadoByID(MOCK_UUID);
 
     expect(mockDocumentsService.issueDocument).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -101,7 +97,8 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
         recipientId: MOCK_UUID,
         recipientIdentifier: 'V-18765432',
         recipientName: 'Mario Silva',
-        issuedByName: 'Carlos Medina (Director)',
+        issuedByName:
+          'Prof. Sussy Margarita Morales (Directora) / Lcdo. Ronald Medina (Rector Administrativo)',
       }),
     );
 
@@ -258,7 +255,7 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
     expect(mockDocumentsService.findValidByRecipientAndPeriod).toHaveBeenCalledWith(
       MOCK_UUID,
       DocumentType.CONSTANCIA_TRABAJO,
-      undefined,
+      'period-active-id',
     );
     expect(mockDocumentsService.issueDocument).toHaveBeenCalledWith(
       expect.objectContaining({
