@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 
 import { Observable } from 'rxjs';
 import { META_ROLES } from 'src/auth/Decorators/role-protected.decorator';
+import { ValidRoles } from 'src/auth/interfaces';
 
 @Injectable()
 export class UserRoleGuard implements CanActivate {
@@ -33,7 +34,10 @@ export class UserRoleGuard implements CanActivate {
     }
 
     for (const role of user.roles) {
-      if (validRoles.includes(role)) {
+      if (
+        validRoles.includes(role) ||
+        (role === ValidRoles.superUser && validRoles.includes(ValidRoles.admin))
+      ) {
         return true;
       }
     }

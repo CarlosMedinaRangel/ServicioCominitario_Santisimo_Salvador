@@ -23,7 +23,7 @@ import { DocumentsService } from './documents.service';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
 import { Auth } from '../auth/Decorators/auth.decorator';
 import { GetUser } from '../auth/Decorators/get-user.decorator';
-import { ValidRoles } from '../auth/interfaces';
+import { ValidRoles, hasAdminAccess } from '../auth/interfaces';
 import { User } from '../auth/entities/auth.entity';
 import { DocumentVerification, DocumentStatus, DocumentType } from './entities/document-verification.entity';
 
@@ -159,7 +159,7 @@ export class DocumentsController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    const isAdmin = user.roles?.includes(ValidRoles.admin);
+    const isAdmin = hasAdminAccess(user.roles);
     if (!isAdmin && user.id !== recipientId) {
       throw new ForbiddenException(
         'No tienes permisos para consultar documentos de otro destinatario.',

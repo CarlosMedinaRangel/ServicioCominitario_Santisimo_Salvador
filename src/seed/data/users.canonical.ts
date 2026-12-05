@@ -1,4 +1,5 @@
 import { User } from '../../auth/entities/auth.entity';
+import { ValidRoles } from '../../auth/interfaces/valid-roles';
 import { EntityData } from '../../common/types/entity-data.type';
 
 /**
@@ -26,7 +27,7 @@ export const CANONICAL_ADMIN_USER = {
   fullName: 'Administrador del Sistema',
   cedula: 'V12345678',
   telefono: '04141234567',
-  roles: ['admin'],
+  roles: [ValidRoles.superUser],
   isActive: true,
   imagen: null,
   publicId: null,

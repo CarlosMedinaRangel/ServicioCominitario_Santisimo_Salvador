@@ -57,6 +57,16 @@ describe('UserRoleGuard (Role-Based Access Control)', () => {
     expect(guard.canActivate(context)).toBe(true);
   });
 
+  it('should inherit admin access when user holds super-user role', () => {
+    reflector.get.mockReturnValue([ValidRoles.admin]);
+    const context = createMockExecutionContext({
+      fullName: 'Administrador del Sistema',
+      roles: [ValidRoles.superUser],
+    });
+
+    expect(guard.canActivate(context)).toBe(true);
+  });
+
   it('should throw ForbiddenException if user lacks the required role', () => {
     reflector.get.mockReturnValue([ValidRoles.admin]);
     const context = createMockExecutionContext({
