@@ -12,7 +12,6 @@ import {
   Patch,
   Param,
   ParseUUIDPipe,
-  Query,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -28,17 +27,13 @@ import { UserRoleGuard } from './guards/user-role/user-role.guard';
 import { RoleProtected } from './Decorators/role-protected.decorator';
 import { ValidRoles } from './interfaces';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
-import {
-  SafeUserResponseDto,
-  UserGovernanceResponseDto,
-} from './dto/user-response.dto';
+import { SafeUserResponseDto } from './dto/user-response.dto';
 import { Auth } from './Decorators/auth.decorator';
 import {
   ApiBearerAuth,
   ApiBody,
   ApiOperation,
   ApiParam,
-  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -358,39 +353,6 @@ export class AuthController {
     }
 
     return updated;
-  }
-
-  @Get('users')
-  @Auth(ValidRoles.admin)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Listar usuarios registrados (Solo Administrador)',
-    description:
-      'Permite consultar usuarios pendientes sin ficha de empleado (?hasEmployee=false) o todos los usuarios para gestión de roles.',
-  })
-  @ApiQuery({
-    name: 'hasEmployee',
-    required: false,
-    enum: ['true', 'false'],
-    description: 'Filtrar usuarios según si poseen ficha de empleado asociada',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Lista segura de usuarios con flag hasEmployee.',
-    type: [UserGovernanceResponseDto],
-  })
-  @ApiResponse({ status: 401, description: 'No autenticado.' })
-  @ApiResponse({ status: 403, description: 'Requiere rol de administrador.' })
-  listUsers(
-    @Query('hasEmployee') hasEmployee?: string,
-  ): Promise<UserGovernanceResponseDto[]> {
-    const parsed =
-      hasEmployee === 'true'
-        ? true
-        : hasEmployee === 'false'
-          ? false
-          : undefined;
-    return this.authService.listUsers(parsed);
   }
 
   @Patch('users/:id/roles')

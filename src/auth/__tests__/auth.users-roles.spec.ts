@@ -23,25 +23,6 @@ describe('AuthService - User Governance & Role Management', () => {
     mocks = initialized.mocks;
   });
 
-  it('should return safe user list with hasEmployee flag and zero secrets', async () => {
-    const unassignedUser = createMockUser({
-      id: 'pending-user-1',
-      password: 'hashed-secret-value',
-      tokenVersion: 4,
-    });
-    (mocks.userCustomRepo.findUsersForGovernance as jest.Mock).mockResolvedValue([
-      unassignedUser,
-    ]);
-
-    const result = await service.listUsers(false);
-
-    expect(mocks.userCustomRepo.findUsersForGovernance).toHaveBeenCalledWith(false);
-    expect(result).toHaveLength(1);
-    expect(result[0].hasEmployee).toBe(false);
-    expect('password' in result[0]).toBe(false);
-    expect('tokenVersion' in result[0]).toBe(false);
-  });
-
   it('should prevent an admin from revoking their own admin role', async () => {
     (mocks.userRepo.findOne as jest.Mock).mockResolvedValue(adminActor);
 

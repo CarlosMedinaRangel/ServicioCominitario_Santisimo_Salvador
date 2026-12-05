@@ -27,7 +27,6 @@ import {
   hasAdminAccess,
   isSuperUserRole,
 } from './interfaces/valid-roles';
-import { UserRepository } from './repositories/user.repository';
 import { toEmployeeResponse } from '../empleados/mappers/employee-response.mapper';
 import {
   ActivityService,
@@ -47,7 +46,6 @@ export class AuthService {
     private readonly turnstileService: TurnstileService,
     private readonly cryptoService: CryptoService,
     private readonly activityService: ActivityService,
-    private readonly userRepo: UserRepository,
   ) {}
 
   async create(secureUrl, publicId, CreateUserDto: CreateUserDto) {
@@ -392,14 +390,6 @@ export class AuthService {
       id: u.id,
       tokenVersion: u.tokenVersion ?? 1,
     });
-  }
-
-  async listUsers(hasEmployee?: boolean) {
-    const users = await this.userRepo.findUsersForGovernance(hasEmployee);
-    return users.map((u) => ({
-      ...toSafeUser(u),
-      hasEmployee: Boolean(u.employee),
-    }));
   }
 
   async updateUserRoles(

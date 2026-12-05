@@ -8,12 +8,10 @@ import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { TurnstileService } from '../../src/auth/services/turnstile.service';
 import { CryptoService } from '../../src/crypto/crypto.service';
 import { ActivityService } from '../../src/empleados/activity-service/activity-service.service';
-import { UserRepository } from '../../src/auth/repositories/user.repository';
 import { MockType, createMockUser } from './user.fixture';
 
 export interface AuthMocks {
   userRepo: MockType<Repository<User>>;
-  userCustomRepo: MockType<UserRepository>;
   jwtService: MockType<JwtService>;
   cloudinaryService: MockType<CloudinaryService>;
   turnstileService: MockType<TurnstileService>;
@@ -33,10 +31,6 @@ export async function createAuthServiceTestModule(
   };
   const mocks: AuthMocks = {
     userRepo: defaultUserRepo,
-    userCustomRepo: overrides.userCustomRepo ?? {
-      ...defaultUserRepo,
-      findUsersForGovernance: jest.fn().mockResolvedValue([]),
-    },
     jwtService: overrides.jwtService ?? {
       sign: jest.fn().mockReturnValue('mock.jwt.token'),
     },
@@ -63,7 +57,6 @@ export async function createAuthServiceTestModule(
     providers: [
       AuthService,
       { provide: getRepositoryToken(User), useValue: mocks.userRepo },
-      { provide: UserRepository, useValue: mocks.userCustomRepo },
       { provide: JwtService, useValue: mocks.jwtService },
       { provide: CloudinaryService, useValue: mocks.cloudinaryService },
       { provide: TurnstileService, useValue: mocks.turnstileService },
