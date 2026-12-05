@@ -37,11 +37,12 @@ import {
   ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { subject } from '@casl/ability';
 import { Employee } from './entities/employee.entity';
-import { Auth } from 'src/auth/Decorators/auth.decorator';
-import { RoleProtected } from 'src/auth/Decorators/role-protected.decorator';
-import { UserRoleGuard } from 'src/auth/guards/user-role/user-role.guard';
-import { ValidRoles, hasAdminAccess } from 'src/auth/interfaces';
+import { Authorize } from 'src/casl/decorators/auth-policies.decorator';
+import { CheckPolicies } from 'src/casl/decorators/check-policies.decorator';
+import { PoliciesGuard } from 'src/casl/guards/policies.guard';
+import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 import { RolePdfThrottleGuard } from 'src/common/guards/user-throttler.guard';
 
 import 'multer';
@@ -56,19 +57,28 @@ export class EmpleadosController {
     private readonly empleadosService: EmpleadosService,
     private readonly constanciaService: ConstanciaService,
     private readonly excelUploadService: ExcelUploadService,
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) {}
 
   private assertSelfOrAdmin(targetId: string, user: User): void {
-    const isAdmin = hasAdminAccess(user.roles);
-    if (isAdmin) return;
-    if (targetId === user.id) return;
-
+    const ability = this.caslAbilityFactory.createForUser(user);
     const normalizeCedula = (val?: string | null) =>
       (val ?? '').replace(/[.\-\s]/g, '').replace(/^V/i, '').toUpperCase();
     const userCedulaNorm = normalizeCedula(user.cedula);
     const targetNorm = normalizeCedula(targetId);
+    const resolvedTargetUserId =
+      targetId === user.id || (Boolean(userCedulaNorm) && targetNorm === userCedulaNorm)
+        ? user.id
+        : targetId;
 
-    if (userCedulaNorm && targetNorm === userCedulaNorm) return;
+    if (
+      ability.can(
+        'read',
+        subject('Employee', { userId: resolvedTargetUserId }),
+      )
+    ) {
+      return;
+    }
 
     throw new ForbiddenException(
       'No tienes permisos para acceder a la información de otro empleado.',
@@ -76,7 +86,7 @@ export class EmpleadosController {
   }
 
   @Post()
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('create', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Registrar un nuevo empleado' })
   @ApiResponse({
@@ -97,7 +107,7 @@ export class EmpleadosController {
   }
 
   @Post('upload')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('create', 'Employee'))
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiBearerAuth()
   @UseInterceptors(FileInterceptor('file'))
@@ -180,7 +190,7 @@ export class EmpleadosController {
   }
 
   @Patch('me')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('update', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Actualizar mis propios datos de empleado (Solo Administrador)',
@@ -206,7 +216,7 @@ export class EmpleadosController {
   }
 
   @Get('count')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('list', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Conteo total y desglose de empleados (activos, inactivos, total)' })
   @ApiResponse({ status: 200, description: 'Estadísticas numéricas de empleados.' })
@@ -215,7 +225,7 @@ export class EmpleadosController {
   }
 
   @Get()
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('list', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener la lista de todos los empleados (con soporte opcional de paginación)' })
   @ApiQuery({
@@ -273,7 +283,7 @@ export class EmpleadosController {
   }
 
   @Get(':id')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener la información de un empleado específico' })
   @ApiParam({
@@ -305,7 +315,7 @@ export class EmpleadosController {
   }
 
   @Get(':id/schedules')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener horarios de un empleado' })
   @ApiQuery({
@@ -327,7 +337,7 @@ export class EmpleadosController {
   }
 
   @Get(':id/groups')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener grupos de un empleado' })
   @ApiQuery({
@@ -349,7 +359,7 @@ export class EmpleadosController {
   }
 
   @Get(':id/activities')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener actividades de un empleado' })
   @ApiResponse({
@@ -362,8 +372,8 @@ export class EmpleadosController {
   }
 
   @Get('Constancia-Empleado/:id')
-  @RoleProtected()
-  @UseGuards(AuthGuard('jwt'), UserRoleGuard, RolePdfThrottleGuard)
+  @CheckPolicies((ability) => ability.can('create', 'Document'))
+  @UseGuards(AuthGuard('jwt'), PoliciesGuard, RolePdfThrottleGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -447,7 +457,7 @@ export class EmpleadosController {
   }
 
   @Patch(':id')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('update', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar los datos de un empleado' })
   @ApiParam({
@@ -471,7 +481,7 @@ export class EmpleadosController {
   }
 
   @Patch(':id/toggle-status')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('update', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Alternar estado activo/inactivo de un empleado (desactivación o reactivación lógica)' })
   @ApiParam({
@@ -487,7 +497,7 @@ export class EmpleadosController {
   }
 
   @Delete(':id')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('delete', 'Employee'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Desactivar un empleado (eliminación lógica)' })
   @ApiParam({

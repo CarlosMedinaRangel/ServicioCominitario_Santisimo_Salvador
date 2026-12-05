@@ -9,6 +9,7 @@ import { AuthGuard } from '@nestjs/passport';
 import request from 'supertest';
 import { SeedController } from '../seed.controller';
 import { SeedService } from '../seed.service';
+import { CaslModule } from '../../casl/casl.module';
 import {
   createMockUser,
   createMockAdminUser,
@@ -35,6 +36,7 @@ describe('SeedController (HTTP Integration with Supertest)', () => {
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [SeedController],
       providers: [
         { provide: SeedService, useValue: mockSeedService },
@@ -85,7 +87,9 @@ describe('SeedController (HTTP Integration with Supertest)', () => {
         .set('Authorization', 'Bearer user-token')
         .expect(403);
 
-      expect(res.body.message).toContain('need a valid role: Admin');
+      expect(res.body.message).toContain(
+        'No tienes permisos suficientes para realizar esta acción.',
+      );
       expect(mockSeedService.runSeed).not.toHaveBeenCalled();
     });
 

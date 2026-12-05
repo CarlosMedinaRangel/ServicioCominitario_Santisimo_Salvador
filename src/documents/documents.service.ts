@@ -18,8 +18,9 @@ import { CryptoService, QrDocumentPayload } from '../crypto/crypto.service';
 import { QrGeneratorService } from '../crypto/qr-generator.service';
 import { randomUUID } from 'node:crypto';
 
+import { subject } from '@casl/ability';
 import { User } from '../auth/entities/auth.entity';
-import { hasAdminAccess } from '../auth/interfaces';
+import { CaslAbilityFactory } from '../casl/casl-ability.factory';
 
 export interface IssueDocumentParams {
   documentType: DocumentVerification['documentType'];
@@ -58,7 +59,8 @@ export class DocumentsService {
     private readonly assignmentRepo: EmployeePeriodAssignmentRepository,
     private readonly cryptoService: CryptoService,
     private readonly qrGeneratorService: QrGeneratorService,
-  ) { }
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
+  ) {}
 
   /**
    * Registers a new issued document in DB, encrypts its cryptographic seal and creates the QR image.
@@ -320,8 +322,13 @@ export class DocumentsService {
     }
 
     if (user) {
-      const isAdmin = hasAdminAccess(user.roles);
-      if (!isAdmin && record.recipientId !== user.id) {
+      const ability = this.caslAbilityFactory.createForUser(user);
+      if (
+        !ability.can(
+          'revoke',
+          subject('Document', { recipientId: record.recipientId ?? '' }),
+        )
+      ) {
         throw new ForbiddenException(
           'No tienes permisos para anular documentos de otro destinatario.',
         );

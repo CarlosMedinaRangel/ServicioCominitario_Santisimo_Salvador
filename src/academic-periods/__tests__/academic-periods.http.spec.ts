@@ -10,6 +10,7 @@ import { AuthGuard } from '@nestjs/passport';
 import request from 'supertest';
 import { AcademicPeriodsController } from '../academic-periods.controller';
 import { AcademicPeriodsService } from '../academic-periods.service';
+import { CaslModule } from '../../casl/casl.module';
 import {
   createMockAdminUser,
   createMockUser,
@@ -43,6 +44,7 @@ describe('AcademicPeriodsController (HTTP Integration)', () => {
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [AcademicPeriodsController],
       providers: [
         { provide: AcademicPeriodsService, useValue: mockService },

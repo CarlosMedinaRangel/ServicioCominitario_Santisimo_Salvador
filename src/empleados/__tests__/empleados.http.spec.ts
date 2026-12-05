@@ -12,6 +12,7 @@ import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { EmpleadosController } from '../empleados.controller';
 import { EmpleadosService } from '../services/empleados.service';
+import { CaslModule } from '../../casl/casl.module';
 import { ConstanciaService } from '../services/constancia.service';
 import { ExcelUploadService } from '../services/excel-upload.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
@@ -75,6 +76,7 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [EmpleadosController],
       providers: [
         { provide: EmpleadosService, useValue: mockEmpleadosService },
@@ -150,7 +152,9 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
         .send(validDto)
         .expect(403);
 
-      expect(res.body.message).toContain('need a valid role: Admin');
+      expect(res.body.message).toContain(
+        'No tienes permisos suficientes para realizar esta acción.',
+      );
       expect(mockEmpleadosService.create).not.toHaveBeenCalled();
     });
 

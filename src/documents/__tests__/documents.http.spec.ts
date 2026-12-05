@@ -16,6 +16,7 @@ import { DocumentVerificationRepository } from '../document-verification.reposit
 import { EmployeePeriodAssignmentRepository } from '../../empleados/repositories/employee-period-assignment.repository';
 import { CryptoService } from '../../crypto/crypto.service';
 import { QrGeneratorService } from '../../crypto/qr-generator.service';
+import { CaslModule } from '../../casl/casl.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   createMockUser,
@@ -59,6 +60,7 @@ describe('DocumentsController (Exhaustive HTTP Integration with Supertest)', () 
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [DocumentsController],
       providers: [
         { provide: DocumentsService, useValue: mockDocumentsService },
@@ -127,7 +129,9 @@ describe('DocumentsController (Exhaustive HTTP Integration with Supertest)', () 
         .send(validPayload)
         .expect(403);
 
-      expect(res.body.message).toContain('need a valid role: Admin');
+      expect(res.body.message).toContain(
+        'No tienes permisos suficientes para realizar esta acción.',
+      );
       expect(mockDocumentsService.verifyDocument).not.toHaveBeenCalled();
     });
 
@@ -387,6 +391,7 @@ describe('DocumentsController + Real DocumentsService + UserRoleGuard (Non-Mocke
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [CaslModule],
       controllers: [DocumentsController],
       providers: [
         DocumentsService,

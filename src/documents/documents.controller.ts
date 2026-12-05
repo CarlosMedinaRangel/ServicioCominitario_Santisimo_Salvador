@@ -19,22 +19,26 @@ import {
   ApiBody,
   ApiQuery,
 } from '@nestjs/swagger';
+import { subject } from '@casl/ability';
 import { DocumentsService } from './documents.service';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
-import { Auth } from '../auth/Decorators/auth.decorator';
 import { GetUser } from '../auth/Decorators/get-user.decorator';
-import { ValidRoles, hasAdminAccess } from '../auth/interfaces';
+import { Authorize } from '../casl/decorators/auth-policies.decorator';
+import { CaslAbilityFactory } from '../casl/casl-ability.factory';
 import { User } from '../auth/entities/auth.entity';
 import { DocumentVerification, DocumentStatus, DocumentType } from './entities/document-verification.entity';
 
 @ApiTags('Documents')
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
+  ) {}
 
   @HttpCode(HttpStatus.OK)
   @Post('verify')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('verify', 'Document'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Verificar la autenticidad de un código QR físico/digital (Solo Administrador)',
@@ -66,7 +70,7 @@ export class DocumentsController {
   }
 
   @Get()
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('list', 'Document'))
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Listar todos los comprobantes emitidos con paginación y filtros (Solo Administrador)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -94,7 +98,7 @@ export class DocumentsController {
   }
 
   @Patch(':id/revoke')
-  @Auth()
+  @Authorize((ability) => ability.can('revoke', 'Document'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Anular/Revocar un documento emitido (Administrador o el propio empleado destinatario)',
@@ -113,7 +117,7 @@ export class DocumentsController {
   }
 
   @Patch(':id/restore')
-  @Auth(ValidRoles.admin)
+  @Authorize((ability) => ability.can('restore', 'Document'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Restaurar un documento previamente revocado (Solo Administrador)',
@@ -129,7 +133,7 @@ export class DocumentsController {
   }
 
   @Get('recipient/:id')
-  @Auth()
+  @Authorize((ability) => ability.can('read', 'Document'))
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Listar documentos emitidos a un destinatario',
@@ -159,8 +163,8 @@ export class DocumentsController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    const isAdmin = hasAdminAccess(user.roles);
-    if (!isAdmin && user.id !== recipientId) {
+    const ability = this.caslAbilityFactory.createForUser(user);
+    if (!ability.can('read', subject('Document', { recipientId }))) {
       throw new ForbiddenException(
         'No tienes permisos para consultar documentos de otro destinatario.',
       );

@@ -8,6 +8,7 @@ import { EmployeePeriodAssignmentRepository } from '../../src/empleados/reposito
 import { User } from '../../src/auth/entities/auth.entity';
 import { CryptoService } from '../../src/crypto/crypto.service';
 import { QrGeneratorService } from '../../src/crypto/qr-generator.service';
+import { CaslModule } from '../../src/casl/casl.module';
 import { MockType } from './user.fixture';
 import { createMockDocumentVerification } from './document.fixture';
 
@@ -60,6 +61,7 @@ export async function createDocumentsServiceTestModule(
   };
 
   const moduleRef = await Test.createTestingModule({
+    imports: [CaslModule],
     providers: [
       DocumentsService,
       {
