@@ -251,12 +251,40 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
   });
 
   // ════════════════════════════════════════════════════════════════════════════════
-  // 3. POST /auth/register - Creation, Validation & Cookie Emission
+  // 3. POST /auth/register - Admin Guard, Creation, Validation & Safe Response
   // ════════════════════════════════════════════════════════════════════════════════
   describe('POST /auth/register', () => {
+    it('should return 401 Unauthorized when unauthenticated', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          email: 'docente@santisimo.edu',
+          password: 'Password123!',
+          fullName: 'Prof. Mario Silva',
+        })
+        .expect(401);
+
+      expect(mockAuthService.create).not.toHaveBeenCalled();
+    });
+
+    it('should return 403 Forbidden when authenticated as standard user (admin only)', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', 'Bearer user-token')
+        .send({
+          email: 'docente@santisimo.edu',
+          password: 'Password123!',
+          fullName: 'Prof. Mario Silva',
+        })
+        .expect(403);
+
+      expect(mockAuthService.create).not.toHaveBeenCalled();
+    });
+
     it('should return 400 Bad Request if password does not meet complexity requirements', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/register')
+        .set('Authorization', 'Bearer admin-token')
         .send({
           email: 'nuevo@santisimo.edu',
           fullName: 'Nuevo Usuario',
@@ -270,11 +298,12 @@ describe('AuthController (Exhaustive HTTP Integration with Supertest)', () => {
       expect(mockAuthService.create).not.toHaveBeenCalled();
     });
 
-    it('should return 201 Created and return user data without password', async () => {
+    it('should return 201 Created for admin and return user data without password or token', async () => {
       (mockAuthService.create as jest.Mock).mockResolvedValue(mockNormalUser);
 
       const res = await request(app.getHttpServer())
         .post('/auth/register')
+        .set('Authorization', 'Bearer admin-token')
         .send({
           email: 'docente@santisimo.edu',
           password: 'Password123!',

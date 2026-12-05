@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   UnauthorizedException,
   HttpException,
   HttpStatus,
@@ -20,34 +22,20 @@ import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { TurnstileService } from './services/turnstile.service';
 import { UpdateUserDto } from './dto/update-auth.dto';
 import { CryptoService } from 'src/crypto/crypto.service';
-import { ValidRoles } from './interfaces/valid-roles';
+import {
+  ValidRoles,
+  hasAdminAccess,
+  isSuperUserRole,
+} from './interfaces/valid-roles';
+import { UserRepository } from './repositories/user.repository';
+import { toEmployeeResponse } from '../empleados/mappers/employee-response.mapper';
 import {
   ActivityService,
   LogActivityInput,
 } from 'src/empleados/activity-service/activity-service.service';
-export interface SafeUser {
-  id: string;
-  email: string;
-  fullName: string;
-  cedula?: string;
-  telefono?: string;
-  imagen?: string | null;
-  isActive: boolean;
-  roles: string[];
-}
+import { type SafeUser, toSafeUser } from './dto/user-response.dto';
 
-export function toSafeUser(user: Partial<User>): SafeUser {
-  return {
-    id: user.id!,
-    email: user.email!,
-    fullName: user.fullName!,
-    cedula: user.cedula,
-    telefono: user.telefono,
-    imagen: user.imagen ?? null,
-    isActive: user.isActive ?? true,
-    roles: user.roles ?? [],
-  };
-}
+export { type SafeUser, toSafeUser };
 
 @Injectable()
 export class AuthService {
@@ -59,6 +47,7 @@ export class AuthService {
     private readonly turnstileService: TurnstileService,
     private readonly cryptoService: CryptoService,
     private readonly activityService: ActivityService,
+    private readonly userRepo: UserRepository,
   ) {}
 
   async create(secureUrl, publicId, CreateUserDto: CreateUserDto) {
@@ -209,6 +198,7 @@ export class AuthService {
       where: { id: userId },
       relations: {
         employee: {
+          periodAssignments: { academicPeriod: true },
           schedules: true,
           groups: true,
           activities: true,
@@ -220,15 +210,19 @@ export class AuthService {
       throw new UnauthorizedException('Usuario no encontrado');
     }
 
+    const employeeView = user.employee
+      ? toEmployeeResponse(user.employee)
+      : null;
+
     let digitalIdToken: string | null = null;
-    if (user.employee) {
+    if (employeeView) {
       digitalIdToken = this.cryptoService.encryptPayload(
         {
-          employeeId: user.employee.userId,
+          employeeId: employeeView.userId,
           userId: user.id,
           cedula: user.cedula || '',
           fullName: user.fullName,
-          cargo: user.employee.position,
+          cargo: employeeView.position,
           issuedAt: new Date().toISOString(),
         },
         'EDID',
@@ -237,7 +231,7 @@ export class AuthService {
 
     return {
       user: toSafeUser(user),
-      employee: user.employee || null,
+      employee: employeeView,
       digitalIdToken,
     };
   }
@@ -266,7 +260,8 @@ export class AuthService {
     updateUserDto: UpdateUserDto,
     requestingUser?: User, // ← usuario autenticado
   ) {
-    const isAdmin = requestingUser?.roles?.includes(ValidRoles.admin) ?? false;
+    const isAdmin = hasAdminAccess(requestingUser?.roles);
+    const isSelfUpdate = requestingUser?.id === userId;
 
     const { currentPassword, newPassword, removePhoto, ...profileData } =
       updateUserDto;
@@ -279,11 +274,18 @@ export class AuthService {
         publicId: true,
         fullName: true,
         email: true,
+        roles: true,
         tokenVersion: true,
       },
     });
 
     if (!userActual) throw new UnauthorizedException('Usuario no encontrado');
+
+    if (isSuperUserRole(userActual.roles) && !isSelfUpdate) {
+      throw new ForbiddenException(
+        'Solo el Administrador del Sistema puede modificar su propia cuenta.',
+      );
+    }
 
     const activities: LogActivityInput[] = [];
 
@@ -332,14 +334,14 @@ export class AuthService {
 
     // ── Contraseña ────────────────────────────────────────────────────────
     if (newPassword) {
-      if (isAdmin) {
-        // Admin verificado por roles reales: resetea sin pedir la actual
+      if (isAdmin && !isSelfUpdate) {
+        // Admin editando a otro usuario: permite recuperación sin exigir clave actual
       } else if (!currentPassword) {
         throw new BadRequestException(
           'Debes proporcionar la contraseña actual para poder cambiarla',
         );
-      } else if (!bcrypt.compareSync(currentPassword, userActual.password)) {
-        throw new UnauthorizedException('La contraseña actual es incorrecta');
+      } else if (!(await bcrypt.compare(currentPassword, userActual.password))) {
+        throw new BadRequestException('La contraseña actual es incorrecta');
       }
     }
 
@@ -378,5 +380,80 @@ export class AuthService {
     } catch (error: any) {
       this.handleDBErrors(error);
     }
+  }
+
+  async signSessionCookieToken(userId: string): Promise<string | null> {
+    const u = await this.userRepository.findOne({
+      where: { id: userId },
+      select: { id: true, tokenVersion: true },
+    });
+    if (!u) return null;
+    return this.getJWTToken({
+      id: u.id,
+      tokenVersion: u.tokenVersion ?? 1,
+    });
+  }
+
+  async listUsers(hasEmployee?: boolean) {
+    const users = await this.userRepo.findUsersForGovernance(hasEmployee);
+    return users.map((u) => ({
+      ...toSafeUser(u),
+      hasEmployee: Boolean(u.employee),
+    }));
+  }
+
+  async updateUserRoles(
+    targetUserId: string,
+    roles: ValidRoles[],
+    actor: User,
+  ) {
+    const uniqueRoles = Array.from(new Set(roles));
+    const target = await this.userRepository.findOne({
+      where: { id: targetUserId },
+    });
+
+    if (!target) {
+      throw new NotFoundException(
+        `Usuario con ID ${targetUserId} no encontrado.`,
+      );
+    }
+
+    if (
+      uniqueRoles.includes(ValidRoles.superUser) ||
+      isSuperUserRole(target.roles)
+    ) {
+      throw new ForbiddenException(
+        'El rol super-user es exclusivo del Administrador del Sistema y no puede asignarse ni modificarse.',
+      );
+    }
+
+    const willHaveAdmin = hasAdminAccess(uniqueRoles);
+    if (target.id === actor.id && !willHaveAdmin) {
+      throw new ForbiddenException(
+        'No puedes quitarte el rol de administrador a tu propia cuenta.',
+      );
+    }
+
+    const wasAdmin = hasAdminAccess(target.roles);
+    if (wasAdmin && !willHaveAdmin) {
+      const allUsers = await this.userRepository.find({
+        where: { isActive: true },
+      });
+      const activeAdminsCount = allUsers.filter((u) =>
+        hasAdminAccess(u.roles),
+      ).length;
+
+      if (activeAdminsCount <= 1) {
+        throw new BadRequestException(
+          'Debe permanecer al menos un administrador activo en el sistema.',
+        );
+      }
+    }
+
+    target.roles = uniqueRoles;
+    target.tokenVersion = (target.tokenVersion ?? 1) + 1;
+
+    const updated = await this.userRepository.save(target);
+    return toSafeUser(updated);
   }
 }
