@@ -9,12 +9,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './strategies/jew.strategy';
 import { CloudinaryModule } from 'src/cloudinary/cloudinary.module';
 import { TurnstileService } from './services/turnstile.service';
-import { UserRepository } from './repositories/user.repository';
 import { EmpleadosModule } from 'src/empleados/empleados.module';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, TurnstileService, UserRepository],
+  providers: [AuthService, JwtStrategy, TurnstileService],
   imports: [
     ConfigModule,
     CloudinaryModule,
@@ -38,7 +37,6 @@ import { EmpleadosModule } from 'src/empleados/empleados.module';
   ],
   exports: [
     TypeOrmModule,
-    UserRepository,
     JwtStrategy,
     PassportModule,
     JwtModule,

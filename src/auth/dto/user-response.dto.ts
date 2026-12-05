@@ -50,11 +50,3 @@ export class SafeUserResponseDto {
   @ApiProperty({ example: ['user'], isArray: true, type: String })
   roles!: string[];
 }
-
-export class UserGovernanceResponseDto extends SafeUserResponseDto {
-  @ApiProperty({
-    example: true,
-    description: 'Indica si la cuenta ya posee una ficha laboral en employees',
-  })
-  hasEmployee!: boolean;
-}
