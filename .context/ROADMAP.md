@@ -37,12 +37,12 @@
 | D-26 | `as any` casts in start_date | `resolved` | Removed redundant casts in seed.service.ts |
 | D-27 | bcrypt.hashSync in request path | `resolved` | Migrated to async await bcrypt.hash() across all services and seeders |
 | D-28 | Excel upload executes N+1 queries without atomic transaction | `resolved` | Wrapped `uploadFile` batch processing in `dataSource.transaction`. Rolls back all user/employee mutations atomically on any row error; returns original fileName for client feedback |
-| D-29 | Direct generic Repository injection instead of custom repository classes | `pre-student-blocker` | Implement dedicated repository classes extending `Repository<T>` (`EmployeeRepository`, `UserRepository`, etc.) to encapsulate domain queries away from services. Execute in Phase 2 alongside D-07 decomposition to avoid invalidating test mocks prematurely |
+| D-29 | Direct generic Repository injection instead of custom repository classes | `resolved` | Implemented custom `AcademicPeriodsRepository`, `EmployeeRepository`, `EmployeePeriodAssignmentRepository`, `UserRepository`, and `DocumentVerificationRepository` extending `Repository<T>` in Phase 2 |
 | D-30 | Swagger at /api conflicts | `resolved` | Mounted at /docs in main.ts |
-| D-36 | Trayectoria Laboral Escolar / Historial de Cargos Institucionales (Job/Academic Position History) | `remove-on-real-data` | Found: 2026-11-04. Actualmente la entidad `Employee` es 1:1 con `User` y refleja solo el estado vivo más reciente; al actualizar cargos o datos por CSV/edición se sobreescribe la fila. Se requiere diseñar una tabla histórica (ej. `employee_positions` con `fecha_inicio`, `fecha_fin`, `cargo`, `ano_escolar`) para auditar la carrera docente y ascensos en el tiempo. **Condición:** Abordar una vez se reciban las plantillas y formatos oficiales del Colegio Santísimo Salvador para apegarse a su estructura real. |
+| D-36 | Trayectoria Laboral Escolar / Historial de Cargos Institucionales (Job/Academic Position History) | `resolved` | Implemented normalized `employee_period_assignments` table tied to `academic_periods` + `EmployeeType` (`DOCENTE`, `ADMINISTRATIVO`, `OBRERO`) via shared `EmployeeUpsertService` in Phase 2 |
 | D-37 | Auto-Mapping de Columnas adaptado a Plantilla XLS/CSV Oficial del Colegio | `remove-on-real-data` | Found: 2026-11-04. El auto-mapeo en `AdminColumnMappingModal.tsx` se limita estrictamente a los títulos exactos vigentes del prototipo (ignorando mayúsculas/minúsculas). **Condición:** Cuando la institución suministre la plantilla oficial de Excel/nómina con sus encabezados reales, actualizar la lista de coincidencia de cabeceras para que coincida de forma 100% nativa con las columnas institucionales. |
 | D-41 | DeprecationWarning `pg@9.0`: `client.query()` concurrente en `activity-service` | `resolved` | Refactorizado `logMany` para inserción en lote (`save(activities)`) con una sola consulta `findOneBy`, eliminando concurrencia sobre socket de `pg`. |
-| D-42 | Formato de Período Escolar Oficial ("Año Escolar") en Constancias y Períodos | `remove-on-real-data` | Found: 2026-11-21. En constancias de trabajo y períodos académicos del Colegio Santísimo Salvador, el período se denomina "año escolar" con formato canónico "mes año - mes año" (ej: "Septiembre 2025 - Julio 2026"). Los comprobantes de nómina/pago se mantienen mensuales ("Octubre 2026"). Requiere sincronizar seeders, DTOs y schemas frontend. |
+| D-42 | Formato de Período Escolar Oficial ("Año Escolar") en Constancias y Períodos | `resolved` | Implemented `AcademicPeriod` ("Septiembre 2026 - Julio 2027") across `ConstanciaService`, `DigitalIDCard`, and period selectors in Phase 2 |
 
 ---
 
@@ -126,42 +126,125 @@
 - [ ] Fix D-28: Add atomic transaction (`dataSource.transaction` / `QueryRunner`) and bulk optimization to Excel `uploadFile`
 - [ ] Fix D-29: Create custom repository classes extending `Repository<T>` for domain queries (aligned with D-07 decomposition)
 - [x] Fix D-09: Extract `ConstanciaService` (isolate pdfmake reports and cryptographic QR seal issuance from employee CRUD)
-- [ ] Implement `AcademicPeriod` entity (`Año Escolar`, e.g. `"Septiembre 2025 - Julio 2026"`) to historically bind `schedules`, `groups`, and career/position history (`D-36`) (Advanced from Phase 6 to establish clean relational foundations before real XLS data arrival):
-  - [ ] Backend: Define `AcademicPeriod` entity (`id`, `label` e.g. `"Septiembre 2025 - Julio 2026"`, `startDate`, `endDate`, `isActive`) and seed canonical school years (`D-42`). *(Note: Monthly payroll/payment periods remain simple point-in-time metadata strings/dates and do NOT require a dedicated DB entity table)*
-  - [ ] Backend: Refactor `ConstanciaService` / `DocumentsService` period matching to distinguish `"año escolar"` (`AcademicPeriod` for constancias de trabajo) vs monthly (`YYYY-MM` / `"Octubre 2026"` for payroll receipts)
-  - [ ] Frontend: Derive Month-Picker and School-Year Range Picker (`mes año - mes año`) variants from the custom `DatePicker` component while preserving day-level `DatePicker` for future use
+- [x] Implement `AcademicPeriod` entity (`Año Escolar`, e.g. `"Septiembre 2025 - Julio 2026"`) to historically bind `schedules`, `groups`, and career/position history (`D-36`) (Advanced from Phase 6 to establish clean relational foundations before real XLS data arrival):
+  - [x] Backend: Define `AcademicPeriod` entity (`id`, `label` e.g. `"Septiembre 2025 - Julio 2026"`, `startDate`, `endDate`, `isActive`) and seed canonical school years (`D-42`). *(Note: Monthly payroll/payment periods remain simple point-in-time metadata strings/dates and do NOT require a dedicated DB entity table)*
+  - [x] Backend: Refactor `ConstanciaService` / `DocumentsService` period matching to distinguish `"año escolar"` (`AcademicPeriod` for constancias de trabajo) vs monthly (`YYYY-MM` / `"Octubre 2026"` for payroll receipts)
+  - [x] Phase 2 QA Hardening: Renovación automática de cookie JWT tras cambio de contraseña propio (`tokenVersion`), error `400` en contraseña actual incorrecta (sin expulsar sesión) y cargos históricos variados en `EmployeeSeeder` (`periods.previous`)
 
-### Phase 3: Real Data Integration
+### Phase 3: Real Data Integration & Institutional Foundations
 
-- [ ] Receive real XLS from school
-- [ ] Update column mapping based on actual schema
-- [ ] Fix D-17: Move hardcoded employer signatories (`Carlos Medina`, `Director`) to config/environment variables
-- [ ] Remove mock data (D-18: Mock payroll data in frontend and mock doc templates in backend)
-- [ ] Remove prototype seed logic from production (D-05: Remove `seedActivities` generator & `POST /:id/seed-activities` endpoint; activities table is already preserved in `constanciaMensual.report.ts` comment block)
+> **Regla operativa de ejecución:** Cada slice (3A, 3B, 3C, 3D, 3E) se implementa en turnos acotados de **máximo 4 archivos** y manteniendo servicios modulares (~200 líneas, dividiendo en `services/` si excede).
 
-### Phase 4: Document Templates
+#### Pre-condiciones de Validación con el Colegio (Paralelo al inicio de Phase 3)
+- [x] Mover archivos reales confidenciales fuera de `Servicio_Comunitario_Frontend/public/docs/` a `docs/` (ignorado en `.gitignore`)
+- [ ] Solicitar archivos `.xls` equivalentes de nómina **Administrativo** y **Obrero** (validar si existen nóminas separadas por tipo de personal, columnas exactas, códigos de cargo y cómo deben reflejar/cruzar roles administrativos o promociones entre Docente ↔ Administrativo respecto a los Excel cargados)
+- [ ] Confirmar con Secretaría/RR.HH.: (a) significado operativo exacto de `Horas dedicación`, (b) nombres oficiales de los 5 cargos `isVerified=false` (`PSI`, `CDEM`, `CDE`, `CPD`, `CC`), (c) fuente oficial `PLANTEL` vs. `SISTEMA` ante discrepancias, y (d) si `Beneficio de Alimentación` es único o diferenciado por `EmployeeType`
+- [ ] Evaluar migración de rol `ValidRoles.user` -> `ValidRoles.employee` (`Empleado`) cuando se habiliten cuentas de estudiantes/representantes (por ahora la UI muestra `"Empleado"` y `ValidRoles.user` se mantiene para compatibilidad)
 
-- [ ] Receive real document templates from school
-- [ ] Update pdfmake report definitions
-- [ ] Test QR generation with real data
+#### Slice 3.0 (Inmediato Siguiente): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)
+- [ ] **3.0.1 — Motor Único de Políticas (`CaslModule` & `CaslAbilityFactory`):**
+  - [ ] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-user` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `DocumentVerification`, `User`, `SuperUser`, futuros roles como `director`/`coordinador`/`secretaria`) y reglas por propiedad/condición (`userId === user.id`)
+  - [ ] Reemplazar chequeos dispersos (`@Auth(ValidRoles.admin)` acoplado a nombres de rol, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-user` y límites por rol) por `@CheckPolicies(...)` + `PoliciesGuard` y `ForbiddenError.from(ability)`
+- [ ] **3.0.2 — Contrato Backend → Frontend sin Duplicación de Reglas (`packRules`):**
+  - [ ] Exportar las reglas compiladas del usuario autenticado (`packRules(ability.rules)`) dentro del response de `/auth/login` y `/auth/me` para que el backend sea la única fuente de verdad de accesos y el frontend no defina permisos estáticos por rol en tiempo de desarrollo
+
+#### Slice 3A: Limpieza de Prototipo, Extensiones Base de Datos y Parser Seguro
+- [ ] **3A.1 — Retiro de `Schedule`, desacople de `Group` y limpieza de jornada prototipo:**
+  - [ ] Retirar `Schedule` del flujo de empleados/períodos (controladores/DTOs/mappers/seeders); sustituir `hours_per_day` obligatorio por `weeklyHours` (`numeric(5,2)`) y `dedicationHours` (`numeric(5,2)`) decimales, dejando `work_time`, `work_schedule` y `hours_per_day` opcionales/nullable hasta validar Administrativo y Obrero
+  - [ ] Dejar **`Group`** fuera de uso (sin exposición ni obligatoriedad en flujos activos, pero sin borrar su tabla/entidad aún para re-evaluarlo al cierre de Phase 5)
+- [ ] **3A.2 — Extensión de entidades núcleo (`User`, `Employee`, `EmployeePeriodAssignment`):**
+  - [ ] `User`: agregar `sexo` (`'M' | 'F'`, nullable para transición) para inflexión de género en cargos y perfil
+  - [ ] `Employee`: agregar datos vigentes sobrescribibles `religion` (nullable), `hireDateAvec`, `hireDateOfficial`, y **solo educación completada vigente** (`academicTitleCode`, `postgraduateLevel`, que se sobrescribe automáticamente cuando AVEC refleje un nuevo título; **omitir** estudios en curso como `Carrera que esta estudiando`, `Lapso`, `Cuenta Bancaria` y `Estado Civil`)
+  - [ ] `EmployeePeriodAssignment`: agregar `cargoCode`, `educationLevelCode`, `categorySystem`, `categorySchool` vinculados al `AcademicPeriod` (histórico anual por período; el perfil actual no sobreescribe años escolares pasados)
+- [ ] **3A.3 — Endurecimiento de `excel-parser.util.ts` + tests unitarios:**
+  - [ ] Corregir `formatCedulaValue` y búsquedas por cédula (`ConstanciaService`, `ExcelUploadService`) para soportar prefijos **`V-` y `E-`** sin forzar `V` sobre `E-`, normalizando almacenamiento (`V-10744309` / formato canónico) y formateo con puntos solo en PDF
+  - [ ] Proteger `formatDateValue` ante `'00/00/0000'` devolviendo `null` en vez de `'0000-00-00'` (`Invalid Date`), y agregar helper `splitAvecFullName` usando `/\s{2,}/` para preservar apellidos compuestos (`DE`, `DEL`, `LA`)
+
+#### Slice 3B: Diccionarios Editables AVEC (`AvecCatalog` CRUD)
+- [ ] **3B.1 — Entidad, Repositorio y Seed de `AvecCatalog`:**
+  - [ ] Crear entidad `avec_catalogs` (`id`, `catalogType`: `'CARGO' | 'NIVEL_EDUCATIVO' | 'TITULO'`, `code`, `staffTypeScope` nullable `'DOCENTE' | 'ADMINISTRATIVO' | 'OBRERO'`, `labelMale`, `labelFemale`, `isVerified`) con índice único `(catalogType, code, COALESCE(staffTypeScope, 'GLOBAL'))`
+  - [ ] Seed inicial con los 8 títulos (`LEM`, `LEI`, `PG`, `PGP`, `LND`, `TND`, `TSI`, `NG`), 8 niveles educativos (`EI`, `EDP`, `EIP`, `EMG`, `EMG1`, `EMG2`, `EMGT`, `TODAS`) y 13 cargos (`8` confirmados `isVerified: true` + `5` pendientes `isVerified: false`: `PSI`, `CDEM`, `CDE`, `CPD`, `CC`)
+- [ ] **3B.2 — Servicio y Controlador CRUD `/avec-catalogs` (Admin):**
+  - [ ] Endpoints `GET` (con filtros por `catalogType` / `isVerified`), `POST`, `PATCH /:id` (editar etiquetas M/F y marcar `isVerified = true`) y `DELETE /:id` bloqueado si el código está referenciado en asignaciones/snapshots activos; suite `.spec.ts` + `.http.spec.ts`
+
+#### Slice 3C: Configuración Institucional en BD (`InstitutionSettings` CRUD)
+- [ ] **3C.1 — Entidad Singleton `InstitutionSettings` y Migración de `D-17`:**
+  - [ ] Centralizar en BD todo el membrete/pie editable del plantel (nombre legal, convenio MPPE–AVEC, código plantel `PD01022023`, código AVEC `230032`, RIF `J-09004532-5`, dirección, teléfonos, email, ciudad) + política `salarySourcePolicy` (`PLANTEL` | `SISTEMA`) + `foodBenefitAmount` (o por `EmployeeType`)
+  - [ ] Guardar Firmante 1 (Directora) y Firmante 2 (Rector Administrativo / Padre) con `prefixTitle`, `fullName`, `cedula`, `position` (resolviendo así los firmantes ausentes en `nomina-dd` y permitiendo autocompletar desde un empleado existente o ingreso manual de fallback)
+- [ ] **3C.2 — Endpoints `GET /institution-settings` y `PATCH /institution-settings` (Admin):**
+  - [ ] Seed inicial idempotente con los datos reales de 2023/2026 y reemplazo del fallback quemado en `ConstanciaService.resolveInstitutionalSignatories`
+
+#### Slice 3D: Tablas de Nómina Mensual (`PayrollImport` & `PayrollSnapshot`) e Importador `.xls` Real
+- [ ] **3D.1 — Entidades y Repositorios de Nómina Mensual:**
+  - [ ] `PayrollImport`: metadatos de cada lote subido (`periodYear`, `periodMonth`, `academicPeriodId`, `staffType`, `filename`, `totalRowsProcessed`, `skippedVacancies`, `discrepancyWarningsCount`, `newCodesDetected`, `uploadedByUserId`, `createdAt`)
+  - [ ] `PayrollSnapshot` (separada de `Employee` y `EmployeePeriodAssignment`, vinculada a `employeeId`, `academicPeriodId`, `importId` con `UNIQUE(employeeId, periodYear, periodMonth, staffType)`): todas las columnas monetarias del Excel (`sueldoClasificacion`, `sueldoSistema`, `sueldoPlantel`, todas las primas incluso las en `0.00`, deducciones `SSO`/`RPE`/`FAOV` en Bs., totales bruto/neto, `hasSystemDiscrepancy`, `discrepancyDetails` JSONB, `cargoCodeAtPeriod`, `educationLevelAtPeriod`) protegidas estrictamente con **`{ select: false }` + `@ApiHideProperty()`**
+- [ ] **3D.2 — Servicio de Importación `.xls` Real (SheetJS directo, sin `.csv`):**
+  - [ ] Leer `.xls` directo en `ExcelUploadService` (evitando corrupción UTF-8/BOM del `.csv` manual), omitir y contar filas `VACANTE` / `V-0`, usar estrictamente `Fecha de ingreso al Plantel`
+  - [ ] **Resiliencia operativa:** no auto-desactivar usuarios ausentes del lote (evitar bajas falsas al subir una sola nómina); sobrescribir solo datos vigentes (`fullName`, `sexo`, `religion`, `academicTitleCode`, `postgraduateLevel`) y versionar asignación anual + snapshot mensual atómicamente en `dataSource.transaction`
+  - [ ] **Auto-descubrimiento + Discrepancias:** ante códigos desconocidos de `Cargo`/`Título`/`Nivel`, auto-crear fila en `avec_catalogs` con `isVerified: false` y devolver advertencias no bloqueantes junto al detalle de discrepancias `Plantel vs. SISTEMA`
+  - [ ] Deprecar datos/endpoints de prueba (`D-05` `seedActivities`, `D-18` mocks) y actualizar cobertura de tests unitarios + integración
+
+#### Slice 3E: Alertas Administrativas (Campanita) y Limpieza de Prototipo
+- [ ] **3E.1 — Endpoint `GET /notifications/admin-alerts`:**
+  - [ ] Agregar conteo y lista accionable para administradores: códigos en `avec_catalogs` con `isVerified = false`, último lote `PayrollImport` con discrepancias `Plantel vs. SISTEMA` pendientes, y faltantes en `InstitutionSettings`
+
+---
+
+### Phase 4: Document Templates 1-to-1 & Payment Receipts
+
+#### Slice 4A: Constancia de Trabajo 1-a-1 (`modelo de constancia de trabajo.pdf`)
+- [ ] **4A.1 — Membrete, Pie y Tipografía Exacta en `pdfmake`:**
+  - [ ] Integrar ambos logos oficiales (`LogoSantisimoSalvador` izquierda + logo `AVEC` derecha) y leer todos los datos del encabezado/pie desde `InstitutionSettings` en [header.section.ts](file:///c:/Users/Pob/Desktop/Pob/Unet/Informatica%208%20(8vo%20Semestre)/Servicio%20Comunitario/ServicioCominitario_Santisimo_Salvador/src/reports/sections/header.section.ts)
+- [ ] **4A.2 — Plantilla por `EmployeeType`, Desglose Salarial y Reglas de Bloqueo:**
+  - [ ] Implementar las 3 redacciones verificadas en el PDF: `DOCENTE` / `ADMINISTRATIVO` (*"en el cargo de [CARGO_SEGÚN_SEXO]"*) y `OBRERO` (*"como Personal Obrero"*), con negritas exactas en nombre, `N°` + C.I., fecha de ingreso al plantel, cargo y Beneficio de Alimentación
+  - [ ] Renderizar tabla tabular sin bordes (`Sueldo Base Mensual`, primas `> 0.00` omitiendo ceros y deducciones `SSO`/`RPE`/`FAOV`, `Total`, y `Beneficio de Alimentación`) con formato venezolano (`Bs. 1.000,00`) tomado del `PayrollSnapshot` correspondiente y `salarySourcePolicy`
+  - [ ] Bloquear emisión si `cargo.isVerified === false` o si faltan datos obligatorios en `InstitutionSettings`; congelar payload completo (montos, cargo, firmantes) en `DocumentVerification.metadata`, depurar campos mostrados en QR/verificación (etiqueta `Año Escolar`, omitir UUIDs internos como `academicPeriodId`) y mantener firmas paralelas + sello QR `SS-DOC:v1:...`
+  - [ ] Carnet Digital Permanente (`SS-EDID:v1:...`): persistir un único sello QR estable por empleado con solo identidad inmutable (`employeeId`, `userId`, `cedula`, `fullName`, fecha emisión) sin cifrar el cargo mutable ni rotar el IV en cada consulta, resolviendo cargo y estatus activo en vivo desde PostgreSQL al verificar (para poder imprimir/plastificar el carnet una sola vez mientras siga activo). **Recordatorio QA:** al modificar el formato del Carnet/ID, recordar al usuario probar la lectura QR desde el túnel de Cloudflare con la cámara real del teléfono.
+- [ ] **4A.3 — Pruebas Unitarias e Integración de Emisión y Verificación QR:**
+  - [ ] Verificar los 3 tipos (`OBRERO`, `DOCENTE`, `ADMINISTRATIVO`), etiquetas dinámicas de primas y validación QR con datos reales
+
+#### Slice 4B: Recibos de Pago Mensuales (`DocumentType.RECIBO_PAGO`) (Post-Constancia)
+- [ ] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**
+  - [ ] Reutilizar `PayrollSnapshot` (incluyendo ahora asignaciones + deducciones reales `SSO`, `RPE`, `FAOV` + neto a pagar) con sello QR criptográfico
+
+---
 
 ### Phase 5: Deployment
 
+- [ ] Fix D-20: Create Dockerfile & production build validation
 - [ ] Set up Vercel or Cloudflare Pages (frontend)
 - [ ] Set up Render Web Service (backend) + **Neon (PostgreSQL)**
-  - **DB decision (`Neon`)**: Selected over Render Free PostgreSQL (which expires/deletes data after free-tier trial window) and Supabase Free (which pauses after ~7 days of inactivity requiring manual resume). Neon provides 500 MB persistent PostgreSQL at \$0 without international credit card requirements, scaling compute to zero when idle and waking automatically even for low/monthly institutional usage.
-  - **Optional Render keep-alive (`Cron`)**: Render Free Web Services sleep after ~15 min of inactivity; if zero cold-start is ever desired later (optional, not needed initially), an external cron pinging a lightweight health route (without querying DB so Neon stays idle/within compute hours) can keep a single Render instance awake within Render's free monthly instance-hour allowance.
-- [ ] Configure environment variables
-- [ ] Test CORS with production URLs
-- [ ] Remove prototype shortcuts (D-01, D-02)
-- [ ] Implement stateless cross-domain CSRF protection (`X-CSRF-Token` / proxy rewrite option) so cookies work safely regardless of hosting topology (`vercel.app` / `pages.dev` <-> `onrender.com`)
+  - **DB decision (`Neon`)**: Selected over Render Free PostgreSQL (expires after free-tier trial) and Supabase Free (pauses after ~7 days of inactivity). Neon provides 500 MB persistent PostgreSQL at \$0 without international credit card requirements, scaling to zero when idle.
+- [ ] Migrate from `synchronize: true` (`D-01` / `D-12`) to TypeORM migrations before production launch
+- [ ] Configure environment variables, CORS, and strict production secret validation (`QR_SECRET_KEY`, `JWT_SECRET`, `TURNSTILE_SECRET_KEY`)
+- [ ] Implement stateless cross-domain CSRF protection (`X-CSRF-Token` / proxy rewrite option)
+- [ ] Revisión post-Phase 5 de la entidad `Group` (fuera de uso desde Slice 3A): decidir su eliminación definitiva o eventual reactivación
 
-### Phase 6: Student Module (Future)
+---
+
+### Phase 6: Institutional Inventory Module (`Inventarios CSS 2026` — Asignado a Compañero)
+
+#### Slice 6A: Catálogos y Modelo de Activos (`Inventarios`, `Cod Edificio y Piso`, `Cod Articulo`, `Cod Area`)
+- [ ] Seed/CRUD catálogos para gramática `CSS-<Edificio>.<Piso>.<Articulo>.<Area>`: `Building` (`B`/`P`, 2), `Floor` (10 códigos), `AssetArticleType` (183 códigos), `AreaCode` (68 códigos)
+- [ ] `InventoryAsset` entity: `code` (nullable/unique-where-present, dado que 63 filas reales carecen de código), `description`, `quantity` (`Unds.`, total actual 4,127), `brand`, `dimensionsCm`, normalized `status` (`ACTIVO` | `FUERA_DE_SERVICIO` | `PARCIAL`), `observations`, `lastUpdatedAt`
+- [ ] `InventoryAudit` + `InventoryAuditItem` entities (`Planilla`): snapshot de conteo físico comparando `expectedUnits` vs `countedUnits`
+
+#### Slice 6B: Parser Resiliente de Excel Sucio y Auditoría
+- [ ] Soportar offset de encabezados (fila índice 4 en `Inventarios`, índice 3 en `Planilla`), forward-fill jerárquico de `Edificio`/`Piso`/`Área`, concatenación de filas sub-nota huérfanas (sin código/descripción/unidades) al ítem padre, fechas seriales Excel y advertencias no bloqueantes por códigos faltantes
+
+#### Slice 6C: UI y Reportes de Inventario
+- [ ] Vistas de inventario por edificio/piso/área, filtros por estatus (`Fuera de Servicio`), carga Excel y generación de `Planilla` de auditoría física en PDF/Excel
+
+---
+
+### Phase 7: Student Module (Tentativo / Futuro Lejano)
+
+> **Nota de alcance:** Fase tentativa fuera del alcance prioritario actual (sujeta a viabilidad tras completar Phase 5 y Phase 6 de Inventario).
 
 - [ ] Resolve all `pre-student-blocker` debt
-- [ ] Design Student/Representative entities
-- [x] Create AcademicPeriod entity (Advanced to Phase 2)
-- [ ] Add student document types
+- [ ] Design Student/Representative entities (y evaluar si `Group` se reactiva o se reemplaza aquí)
+- [x] Create AcademicPeriod entity (Completed in Phase 2)
+- [ ] Add student document types (`CONSTANCIA_ESTUDIO`, `NOTAS_CERTIFICADAS`, `SOLVENCIA_ADMINISTRATIVA`)
 - [ ] Build student registration flow
 
 ---
@@ -178,6 +261,9 @@
 | 2026-10-19 | Study fallback employer defaults (D-17): determine whether signatories should be directory/high-member staff or team members, and configure via env vars | Document Generation | To Study |
 | 2026-10-19 | Study constancia wording vs. DB schema: check whether employeeHours (Employee.hours_per_day) should say "horas diarias" or be calculated as "horas semanales" | Document Reports | To Study |
 | 2026-10-28 | In `activity-service.service.spec.ts` line 80, `expect(service.log()).resolves.not.toThrow()` throws in Bun Test because `.resolves` unwraps `undefined` (should be `await expect(service.log()).resolves.toBeUndefined()`) | Test Suite (`activity-service.service.spec.ts`) | Logged |
+| 2026-11-30 | Real institutional docs (`nomina-dd*`, `Inventarios*`, `.docx`) in `Servicio_Comunitario_Frontend/public/docs/` expose PII, salaries, and bank accounts in Vite `dist/docs/` on build; relocate out of `public/` | Real Docs Inspection | Open (Urgent) |
+| 2026-11-30 | `formatCedulaValue` (`src/empleados/utils/excel-parser.util.ts`) & `ExcelUploadService` force prefix `V` when absent, corrupting `E-` cédulas (e.g. `E-81.911.476` in real constancia) | Payroll Template & Parser Audit | Logged |
+| 2026-11-30 | `formatDateValue('00/00/0000')` emits `'0000-00-00'` (`Invalid Date`), causing `ExcelUploadService` to silently default `start_date` to today | Real XLS Payroll Audit | Logged |
 
 ---
 
