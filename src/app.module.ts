@@ -14,6 +14,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 
+import { AcademicPeriodsModule } from './academic-periods/academic-periods.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -42,6 +44,8 @@ import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
     }),
 
     EmpleadosModule,
+
+    AcademicPeriodsModule,
 
     PrinterModule,
 

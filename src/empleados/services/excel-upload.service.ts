@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
-import { Employee } from '../entities/employee.entity';
+import { DataSource } from 'typeorm';
+import { EmployeeType } from '../entities/employee-period-assignment.entity';
+import { EmployeeUpsertService } from './employee-upsert.service';
 import { User } from 'src/auth/entities/auth.entity';
+import { isSuperUserRole } from 'src/auth/interfaces/valid-roles';
 import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
 import {
@@ -22,16 +23,14 @@ class UploadRollbackException extends Error {
 @Injectable()
 export class ExcelUploadService {
   constructor(
-    @InjectRepository(Employee)
-    private readonly employeeRepository: Repository<Employee>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly employeeUpsertService: EmployeeUpsertService,
   ) { }
 
   async uploadFile(
     file: Express.Multer.File,
     mapping: Record<string, number>,
+    academicPeriodId?: string,
   ): Promise<UploadResult> {
     const workbook = XLSX.read(file.buffer, {
       type: 'buffer',
@@ -56,12 +55,7 @@ export class ExcelUploadService {
 
     try {
       await this.dataSource.transaction(async (manager) => {
-        const userRepo = manager.getRepository
-          ? manager.getRepository(User)
-          : this.userRepository;
-        const employeeRepo = manager.getRepository
-          ? manager.getRepository(Employee)
-          : this.employeeRepository;
+        const userRepo = manager.getRepository(User);
 
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
@@ -97,6 +91,11 @@ export class ExcelUploadService {
             }
 
             if (user) {
+              if (isSuperUserRole(user.roles)) {
+                throw new Error(
+                  'La cuenta del Administrador del Sistema (super-user) está protegida y no puede vincularse ni modificarse mediante carga masiva.',
+                );
+              }
               const userUpdates: Partial<User> = {};
               if (data.fullName) userUpdates.fullName = String(data.fullName);
               if (data.email)
@@ -108,13 +107,13 @@ export class ExcelUploadService {
               }
               if (data.telefono)
                 userUpdates.telefono = String(data.telefono).replace(/\D/g, '');
-              await userRepo.save({ ...user, ...userUpdates });
+              user = await userRepo.save({ ...user, ...userUpdates });
             } else {
               const password = data.password
                 ? String(data.password)
                 : `${String(data.cedula || 'Default')}123!`;
               const hashedPassword = await bcrypt.hash(password, 10);
-              user = userRepo.create({
+              const draftUser = userRepo.create({
                 email: String(data.email || `${String(data.cedula)}@santisimo.edu`).toLowerCase().trim(),
                 password: hashedPassword,
                 fullName: String(data.fullName || data.name || 'Sin Nombre'),
@@ -124,50 +123,67 @@ export class ExcelUploadService {
               if (data.cedula) {
                 let c = String(data.cedula).replace(/\./g, '').toUpperCase();
                 if (!c.startsWith('V')) c = 'V' + c;
-                user.cedula = c;
+                draftUser.cedula = c;
               }
               if (data.telefono)
-                user.telefono = String(data.telefono).replace(/\D/g, '');
-              user = await userRepo.save(user);
+                draftUser.telefono = String(data.telefono).replace(/\D/g, '');
+              user = await userRepo.save(draftUser);
             }
 
-            // ── Buscar o crear empleado (solo datos base) ─────────────────────────
+            if (!user) {
+              throw new Error('No se pudo resolver el usuario de la fila');
+            }
+
+            // ── Buscar o crear empleado y asignación de período vía dominio compartido ─
             // El upload masivo NO crea schedules ni groups — esos se asignan
-            // después desde el formulario individual, donde tienen sentido anidados.
-            const employee = await employeeRepo.findOneBy({
-              userId: user.id,
-            });
+            // después desde el formulario individual (y solo aplican a DOCENTE).
+            const parsedStartDate = (() => {
+              const dateStr = formatDateValue(data.start_date);
+              const parsed = dateStr
+                ? new Date(`${dateStr}T00:00:00.000Z`)
+                : new Date();
+              return isNaN(parsed.getTime()) ? new Date() : parsed;
+            })();
 
-            const employeeData: Partial<Employee> = {
-              position: data.position ? String(data.position) : 'General',
-              start_date: (() => {
-                const dateStr = formatDateValue(data.start_date);
-                const parsed = dateStr ? new Date(`${dateStr}T00:00:00.000Z`) : new Date();
-                return isNaN(parsed.getTime()) ? new Date() : parsed;
-              })(),
-              work_time: data.work_time
-                ? normalizeTime(String(data.work_time))
-                : '08:00',
-              hours_per_day: data.hours_per_day ? Number(data.hours_per_day) : 8,
-              work_schedule: data.work_schedule
-                ? String(data.work_schedule)
-                : 'Lunes a Viernes, 8am - 4pm',
-            };
+            const rawType = data.employeeType
+              ? String(data.employeeType).trim().toUpperCase()
+              : undefined;
+            const resolvedType =
+              rawType === EmployeeType.ADMINISTRATIVO ||
+              rawType === EmployeeType.OBRERO ||
+              rawType === EmployeeType.DOCENTE
+                ? rawType
+                : undefined;
 
-            if (employee) {
-              await employeeRepo.save({
-                ...employee,
-                ...employeeData,
-                userId: user.id,
-              });
-              updated++;
-            } else {
-              const newEmployee = employeeRepo.create({
-                userId: user.id,
-                ...employeeData,
-              } as Employee);
-              await employeeRepo.save(newEmployee);
+            const { createdEmployee } =
+              await this.employeeUpsertService.upsertWithPeriodAssignment(
+                manager,
+                {
+                  userId: user.id,
+                  academicPeriodId:
+                    academicPeriodId ||
+                    (data.academicPeriodId
+                      ? String(data.academicPeriodId)
+                      : undefined),
+                  start_date: parsedStartDate,
+                  employeeType: resolvedType,
+                  position: data.position ? String(data.position) : 'General',
+                  work_time: data.work_time
+                    ? normalizeTime(String(data.work_time))
+                    : '08:00',
+                  hours_per_day: data.hours_per_day
+                    ? Number(data.hours_per_day)
+                    : 8,
+                  work_schedule: data.work_schedule
+                    ? String(data.work_schedule)
+                    : 'Lunes a Viernes, 8am - 4pm',
+                },
+              );
+
+            if (createdEmployee) {
               created++;
+            } else {
+              updated++;
             }
           } catch (error: unknown) {
             const message =

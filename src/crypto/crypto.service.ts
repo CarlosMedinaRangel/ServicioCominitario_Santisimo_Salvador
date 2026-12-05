@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { User } from '../auth/entities/auth.entity';
 import { Employee } from '../empleados/entities/employee.entity';
+import { EmployeePeriodAssignment } from '../empleados/entities/employee-period-assignment.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
 
 export type QrKnownSubType = 'DOC' | 'EDID' | 'SDID' | 'DID';
@@ -22,7 +23,7 @@ export interface QrEmployeeIdPayload {
   userId: User['id'];
   cedula: NonNullable<User['cedula']>;
   fullName: User['fullName'];
-  cargo?: Employee['position'];
+  cargo?: EmployeePeriodAssignment['position'];
   department?: string;
   issuedAt: string;
 }

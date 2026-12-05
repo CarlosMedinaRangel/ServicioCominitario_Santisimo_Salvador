@@ -14,6 +14,7 @@ import { EmpleadosController } from '../empleados.controller';
 import { EmpleadosService } from '../services/empleados.service';
 import { ConstanciaService } from '../services/constancia.service';
 import { ExcelUploadService } from '../services/excel-upload.service';
+import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import {
   createMockUser,
   createMockAdminUser,
@@ -186,7 +187,9 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
     });
 
     it('should return 201 Created and return employee record when admin posts valid DTO', async () => {
-      (mockEmpleadosService.create as jest.Mock).mockResolvedValue(mockEmployee);
+      (mockEmpleadosService.create as jest.Mock).mockResolvedValue(
+        toEmployeeResponse(mockEmployee),
+      );
 
       const res = await request(app.getHttpServer())
         .post('/empleados')
@@ -234,7 +237,15 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
 
       expect(res.body.data).toHaveLength(1);
       expect(res.body.total).toBe(1);
-      expect(mockEmpleadosService.findAll).toHaveBeenCalledWith('active', 2, 10);
+      expect(mockEmpleadosService.findAll).toHaveBeenCalledWith(
+        'active',
+        2,
+        10,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      );
     });
   });
 
@@ -269,7 +280,10 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
         .expect(200);
 
       expect(res.body.userId).toBe(mockEmployee.userId);
-      expect(mockEmpleadosService.findOne).toHaveBeenCalledWith(mockEmployee.userId);
+      expect(mockEmpleadosService.findOne).toHaveBeenCalledWith(
+        mockEmployee.userId,
+        undefined,
+      );
     });
 
     it('should return 404 Not Found when employee does not exist for admin', async () => {
@@ -339,19 +353,29 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
       );
     });
 
-    it('should return 200 OK when user updates their own employee profile via PATCH /empleados/me', async () => {
+    it('should return 403 Forbidden when non-admin user attempts PATCH /empleados/me', async () => {
+      await request(app.getHttpServer())
+        .patch('/empleados/me')
+        .set('Authorization', 'Bearer user-token')
+        .send({ work_schedule: 'Tardes 1pm - 6pm' })
+        .expect(403);
+
+      expect(mockEmpleadosService.updateByUserId).not.toHaveBeenCalled();
+    });
+
+    it('should return 200 OK when admin updates their own employee profile via PATCH /empleados/me', async () => {
       const updated = { ...mockEmployee, work_schedule: 'Tardes 1pm - 6pm' };
       (mockEmpleadosService.updateByUserId as jest.Mock).mockResolvedValue(updated);
 
       const res = await request(app.getHttpServer())
         .patch('/empleados/me')
-        .set('Authorization', 'Bearer user-token')
+        .set('Authorization', 'Bearer admin-token')
         .send({ work_schedule: 'Tardes 1pm - 6pm' })
         .expect(200);
 
       expect(res.body.work_schedule).toBe('Tardes 1pm - 6pm');
       expect(mockEmpleadosService.updateByUserId).toHaveBeenCalledWith(
-        mockNormalUser.id,
+        mockAdminUser.id,
         expect.objectContaining({ work_schedule: 'Tardes 1pm - 6pm' }),
       );
     });
@@ -410,7 +434,10 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
         .set('Authorization', 'Bearer user-token')
         .expect(200);
 
-      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith(mockEmployee.userId);
+      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith(
+        mockEmployee.userId,
+        undefined,
+      );
     });
 
     it('GET /empleados/:id/groups should return 200 OK', async () => {
@@ -421,7 +448,10 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
         .set('Authorization', 'Bearer user-token')
         .expect(200);
 
-      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith(mockEmployee.userId);
+      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith(
+        mockEmployee.userId,
+        undefined,
+      );
     });
 
     it('GET /empleados/:id/activities should return 200 OK', async () => {

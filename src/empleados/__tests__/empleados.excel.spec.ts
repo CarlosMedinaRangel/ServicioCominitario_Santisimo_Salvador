@@ -37,6 +37,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
   let mockEmployeeRepo: MockType<Repository<Employee>>;
   let mockUserRepo: MockType<Repository<User>>;
   let mockDataSource: MockType<DataSource>;
+  let mockAssignmentSave: jest.Mock;
 
   const mapping = {
     cedula: 0,
@@ -49,6 +50,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
 
   beforeEach(async () => {
     mockEmployeeRepo = {
+      findOne: jest.fn(),
       findOneBy: jest.fn(),
       create: jest.fn((dto) => createMockEmployee(dto)),
       save: jest.fn((entity) => Promise.resolve(createMockEmployee(entity))),
@@ -66,6 +68,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
     });
     service = module.excelUploadService;
     mockDataSource = module.mocks.dataSource;
+    mockAssignmentSave = module.mocks.assignmentRepo.save as jest.Mock;
   });
 
   it('should record an error if a row has neither email nor cedula', async () => {
@@ -134,7 +137,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
     });
 
     (mockUserRepo.findOneBy as jest.Mock).mockResolvedValue(existingUser);
-    (mockEmployeeRepo.findOneBy as jest.Mock).mockResolvedValue(existingEmployee);
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(existingEmployee);
 
     const file = createExcelFileBuffer([
       ['Cédula', 'Nombre Completo', 'Email', 'Cargo', 'Fecha Ingreso', 'Horas'],
@@ -155,7 +158,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
         cedula: 'V15000000',
       }),
     );
-    expect(mockEmployeeRepo.save).toHaveBeenCalledWith(
+    expect(mockAssignmentSave).toHaveBeenCalledWith(
       expect.objectContaining({
         position: 'Profesor Titular',
         hours_per_day: 6,

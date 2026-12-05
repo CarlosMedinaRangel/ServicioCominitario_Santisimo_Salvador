@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Schedule } from '../../empleados/entities/schedule.entity';
 import { Group } from '../../empleados/entities/group.entity';
 import { SeededEmployees } from './employee.seeder';
+import { SeededAcademicPeriods } from './academic-period.seeder';
 
 export interface ScheduleSeederResult {
   schedulesCount: number;
@@ -19,15 +20,20 @@ export class ScheduleSeeder {
     private readonly groupRepository: Repository<Group>,
   ) {}
 
-  async run(employees: SeededEmployees): Promise<ScheduleSeederResult> {
+  async run(
+    employees: SeededEmployees,
+    periods: SeededAcademicPeriods,
+  ): Promise<ScheduleSeederResult> {
     let totalSchedules = 0;
     let totalGroups = 0;
+    const academicPeriodId = periods.active.id;
 
     // 1. Elena's Schedules & Groups (Docente Titular de Biología)
     const elenaSchedules = await this.scheduleRepository.save(
       this.scheduleRepository.create([
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           nombre: 'Biología Molecular III',
           aula: 'Lab 402',
           horaInicio: '09:00',
@@ -38,6 +44,7 @@ export class ScheduleSeeder {
         },
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           nombre: 'Bioética Avanzada',
           aula: 'Aula 102',
           horaInicio: '14:00',
@@ -48,6 +55,7 @@ export class ScheduleSeeder {
         },
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           nombre: 'Genética Aplicada',
           aula: 'Lab 305',
           horaInicio: '10:00',
@@ -64,18 +72,21 @@ export class ScheduleSeeder {
       this.groupRepository.create([
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           scheduleId: elenaSchedules[0].id,
           nombre: 'Grupo A-1',
           cantidadEstudiantes: 24,
         },
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           scheduleId: elenaSchedules[1].id,
           nombre: 'Grupo B-4',
           cantidadEstudiantes: 18,
         },
         {
           employeeId: employees.elena.userId,
+          academicPeriodId,
           scheduleId: elenaSchedules[2].id,
           nombre: 'Grupo C-2',
           cantidadEstudiantes: 30,
@@ -89,6 +100,7 @@ export class ScheduleSeeder {
       this.scheduleRepository.create([
         {
           employeeId: employees.carlos.userId,
+          academicPeriodId,
           nombre: 'Álgebra Lineal II',
           aula: 'Aula 301',
           horaInicio: '08:00',
@@ -99,6 +111,7 @@ export class ScheduleSeeder {
         },
         {
           employeeId: employees.carlos.userId,
+          academicPeriodId,
           nombre: 'Cálculo Diferencial',
           aula: 'Aula 302',
           horaInicio: '10:30',
@@ -115,12 +128,14 @@ export class ScheduleSeeder {
       this.groupRepository.create([
         {
           employeeId: employees.carlos.userId,
+          academicPeriodId,
           scheduleId: carlosSchedules[0].id,
           nombre: 'Grupo D-1',
           cantidadEstudiantes: 20,
         },
         {
           employeeId: employees.carlos.userId,
+          academicPeriodId,
           scheduleId: carlosSchedules[1].id,
           nombre: 'Grupo E-3',
           cantidadEstudiantes: 15,
@@ -134,6 +149,7 @@ export class ScheduleSeeder {
       this.scheduleRepository.create([
         {
           employeeId: employees.ana.userId,
+          academicPeriodId,
           nombre: 'Orientación Académica y Vocacional',
           aula: 'Aula 101',
           horaInicio: '09:00',
@@ -150,6 +166,7 @@ export class ScheduleSeeder {
       this.groupRepository.create([
         {
           employeeId: employees.ana.userId,
+          academicPeriodId,
           scheduleId: anaSchedules[0].id,
           nombre: 'Grupo F-2',
           cantidadEstudiantes: 12,
@@ -179,6 +196,7 @@ export class ScheduleSeeder {
       const bulkSchedule = await this.scheduleRepository.save(
         this.scheduleRepository.create({
           employeeId: emp.userId,
+          academicPeriodId,
           nombre: course.nombre,
           aula: course.aula,
           horaInicio: course.horaInicio,
@@ -193,6 +211,7 @@ export class ScheduleSeeder {
       const bulkGroup = await this.groupRepository.save(
         this.groupRepository.create({
           employeeId: emp.userId,
+          academicPeriodId,
           scheduleId: bulkSchedule.id,
           nombre: `Grupo G-${i + 1}`,
           cantidadEstudiantes: 20 + (i % 10),

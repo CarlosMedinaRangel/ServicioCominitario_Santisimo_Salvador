@@ -105,7 +105,7 @@ export class DocumentSeeder {
         issuedByName: adminUser.fullName,
         status,
         metadata: {
-          cargo: emp.position,
+          cargo: employees.activePositions?.[emp.userId] ?? 'Docente',
           departamento: 'Docencia General',
           periodo: `${year}-I`,
           ...(isRevoked

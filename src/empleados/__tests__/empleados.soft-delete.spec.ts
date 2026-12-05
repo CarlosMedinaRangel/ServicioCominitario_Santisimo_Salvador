@@ -11,13 +11,22 @@ describe('EmpleadosService - Soft Delete & Status Management (Test 7 & 10)', () 
   let service: EmpleadosService;
   let mockEmployeeRepo: MockType<Repository<Employee>>;
   let mockUserRepo: MockType<Repository<User>>;
+  let mockQb: Record<string, jest.Mock>;
 
   const MOCK_UUID = '550e8400-e29b-41d4-a716-446655440000';
 
   beforeEach(async () => {
+    mockQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      getMany: jest.fn(),
+    };
+
     mockEmployeeRepo = {
       find: jest.fn(),
       findOne: jest.fn(),
+      createQueryBuilder: jest.fn(() => mockQb),
     };
 
     mockUserRepo = {
@@ -43,15 +52,15 @@ describe('EmpleadosService - Soft Delete & Status Management (Test 7 & 10)', () 
         createMockEmployee({ user: createMockUser({ isActive: true }) }),
       ];
 
-      (mockEmployeeRepo.find as jest.Mock).mockResolvedValue(activeEmployees);
+      mockQb.getMany.mockResolvedValue(activeEmployees);
 
       const result = await service.findAll();
 
-      expect(mockEmployeeRepo.find).toHaveBeenCalledWith({
-        where: { user: { isActive: true } },
-        relations: { user: true },
-      });
-      expect(result).toBe(activeEmployees);
+      expect(mockQb.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(result).toHaveLength(1);
     });
 
     it('should return all employees including soft-deleted ones when status="all"', async () => {
@@ -60,14 +69,14 @@ describe('EmpleadosService - Soft Delete & Status Management (Test 7 & 10)', () 
         createMockEmployee({ user: createMockUser({ isActive: false }) }),
       ];
 
-      (mockEmployeeRepo.find as jest.Mock).mockResolvedValue(allEmployees);
+      mockQb.getMany.mockResolvedValue(allEmployees);
 
       const result = await service.findAll('all');
 
-      expect(mockEmployeeRepo.find).toHaveBeenCalledWith({
-        where: {},
-        relations: { user: true },
-      });
+      expect(mockQb.andWhere).not.toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        expect.anything(),
+      );
       expect(result).toHaveLength(2);
     });
 
@@ -76,14 +85,14 @@ describe('EmpleadosService - Soft Delete & Status Management (Test 7 & 10)', () 
         createMockEmployee({ user: createMockUser({ isActive: false }) }),
       ];
 
-      (mockEmployeeRepo.find as jest.Mock).mockResolvedValue(inactiveEmployees);
+      mockQb.getMany.mockResolvedValue(inactiveEmployees);
 
       const result = await service.findAll('inactive');
 
-      expect(mockEmployeeRepo.find).toHaveBeenCalledWith({
-        where: { user: { isActive: false } },
-        relations: { user: true },
-      });
+      expect(mockQb.andWhere).toHaveBeenCalledWith(
+        'user.isActive = :isActive',
+        { isActive: false },
+      );
       expect(result).toHaveLength(1);
     });
   });

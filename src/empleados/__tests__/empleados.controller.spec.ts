@@ -85,11 +85,15 @@ describe('EmpleadosController', () => {
 
       const result = await controller.upload(mockFile, mappingRaw);
 
-      expect(mockExcelUploadService.uploadFile).toHaveBeenCalledWith(mockFile, {
-        cedula: 0,
-        fullName: 1,
-        email: 2,
-      });
+      expect(mockExcelUploadService.uploadFile).toHaveBeenCalledWith(
+        mockFile,
+        {
+          cedula: 0,
+          fullName: 1,
+          email: 2,
+        },
+        undefined,
+      );
       expect(result).toBe(mockUploadResult);
     });
 
@@ -125,7 +129,15 @@ describe('EmpleadosController', () => {
 
       const result = await controller.findAll('active', 1, 20);
 
-      expect(mockEmpleadosService.findAll).toHaveBeenCalledWith('active', 1, 20);
+      expect(mockEmpleadosService.findAll).toHaveBeenCalledWith(
+        'active',
+        1,
+        20,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      );
       expect(result).toBe(mockList);
     });
   });
@@ -138,7 +150,10 @@ describe('EmpleadosController', () => {
 
       const result = await controller.findOne('emp-123', selfUser);
 
-      expect(mockEmpleadosService.findOne).toHaveBeenCalledWith('emp-123');
+      expect(mockEmpleadosService.findOne).toHaveBeenCalledWith(
+        'emp-123',
+        undefined,
+      );
       expect(result).toBe(mockEmp);
     });
 
@@ -205,13 +220,19 @@ describe('EmpleadosController', () => {
     it('should call findSchedules', async () => {
       (mockEmpleadosService.findSchedules as jest.Mock).mockResolvedValue([]);
       await controller.findSchedules('emp-1', selfUser);
-      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith('emp-1');
+      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith(
+        'emp-1',
+        undefined,
+      );
     });
 
     it('should call findGroups', async () => {
       (mockEmpleadosService.findGroups as jest.Mock).mockResolvedValue([]);
       await controller.findGroups('emp-1', selfUser);
-      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith('emp-1');
+      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith(
+        'emp-1',
+        undefined,
+      );
     });
 
     it('should call findActivities', async () => {

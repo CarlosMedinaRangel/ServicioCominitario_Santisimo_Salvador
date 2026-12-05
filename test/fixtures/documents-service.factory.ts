@@ -3,6 +3,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DocumentsService } from '../../src/documents/documents.service';
 import { DocumentVerification } from '../../src/documents/entities/document-verification.entity';
+import { DocumentVerificationRepository } from '../../src/documents/document-verification.repository';
+import { EmployeePeriodAssignmentRepository } from '../../src/empleados/repositories/employee-period-assignment.repository';
 import { User } from '../../src/auth/entities/auth.entity';
 import { CryptoService } from '../../src/crypto/crypto.service';
 import { QrGeneratorService } from '../../src/crypto/qr-generator.service';
@@ -10,8 +12,9 @@ import { MockType } from './user.fixture';
 import { createMockDocumentVerification } from './document.fixture';
 
 export interface DocumentsMocks {
-  docVerificationRepo: MockType<Repository<DocumentVerification>>;
+  docVerificationRepo: MockType<DocumentVerificationRepository>;
   userRepo: MockType<Repository<User>>;
+  assignmentRepo: MockType<EmployeePeriodAssignmentRepository>;
   cryptoService: MockType<CryptoService>;
   qrGeneratorService: MockType<QrGeneratorService>;
 }
@@ -36,10 +39,14 @@ export async function createDocumentsServiceTestModule(
       find: jest.fn(),
       findAndCount: jest.fn(),
       count: jest.fn(),
+      findValidByRecipientAndPeriod: jest.fn().mockResolvedValue(null),
     },
     userRepo: overrides.userRepo ?? {
       findOne: jest.fn(),
       findOneBy: jest.fn(),
+    },
+    assignmentRepo: overrides.assignmentRepo ?? {
+      findForEmployee: jest.fn().mockResolvedValue(null),
     },
     cryptoService: overrides.cryptoService ?? {
       encryptPayload: jest.fn(),
@@ -60,8 +67,16 @@ export async function createDocumentsServiceTestModule(
         useValue: mocks.docVerificationRepo,
       },
       {
+        provide: DocumentVerificationRepository,
+        useValue: mocks.docVerificationRepo,
+      },
+      {
         provide: getRepositoryToken(User),
         useValue: mocks.userRepo,
+      },
+      {
+        provide: EmployeePeriodAssignmentRepository,
+        useValue: mocks.assignmentRepo,
       },
       {
         provide: CryptoService,

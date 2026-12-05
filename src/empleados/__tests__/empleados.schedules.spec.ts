@@ -51,7 +51,10 @@ describe('EmpleadosService - Schedules, Groups & Activities (Test 9)', () => {
     const result = await service.findSchedules(MOCK_UUID);
 
     expect(mockScheduleRepo.find).toHaveBeenCalledWith({
-      where: { employeeId: MOCK_UUID },
+      where: [
+        { employeeId: MOCK_UUID, academicPeriodId: 'period-active-id' },
+        { employeeId: MOCK_UUID, academicPeriodId: expect.anything() },
+      ],
       order: { dias: 'ASC', horaInicio: 'ASC' },
     });
     expect(result).toBe(mockSchedules);
@@ -66,7 +69,10 @@ describe('EmpleadosService - Schedules, Groups & Activities (Test 9)', () => {
     const result = await service.findGroups(MOCK_UUID);
 
     expect(mockGroupRepo.find).toHaveBeenCalledWith({
-      where: { employeeId: MOCK_UUID },
+      where: [
+        { employeeId: MOCK_UUID, academicPeriodId: 'period-active-id' },
+        { employeeId: MOCK_UUID, academicPeriodId: expect.anything() },
+      ],
     });
     expect(result).toBe(mockGroups);
   });

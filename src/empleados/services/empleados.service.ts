@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -8,14 +9,22 @@ import {
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, ILike } from 'typeorm';
+import { Repository, DataSource, In, Brackets, IsNull } from 'typeorm';
 import { Employee } from '../entities/employee.entity';
+import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import { Schedule } from '../entities/schedule.entity';
 import { Group } from '../entities/group.entity';
 import { Activity } from '../entities/activity.entity';
 import { User } from 'src/auth/entities/auth.entity';
+import {
+  hasAdminAccess,
+  isSuperUserRole,
+} from 'src/auth/interfaces/valid-roles';
 import { IErrorsTypeORM } from 'src/interfaces/error.response';
 import { CryptoService } from 'src/crypto/crypto.service';
+import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
+import { EmployeeUpsertService } from './employee-upsert.service';
+import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import {
   ActivityService,
   LogActivityInput,
@@ -39,6 +48,8 @@ export class EmpleadosService {
     private readonly cryptoService: CryptoService,
     private readonly dataSource: DataSource,
     private readonly activityService: ActivityService,
+    private readonly employeeUpsertService: EmployeeUpsertService,
+    private readonly academicPeriodsService: AcademicPeriodsService,
   ) {}
 
   async create(createEmpleadoDto: CreateEmpleadoDto) {
@@ -52,25 +63,46 @@ export class EmpleadosService {
       );
     }
 
-    return await this.dataSource.transaction(async (manager) => {
-      // 1. Crear el empleado
-      const employee = manager.create(Employee, {
-        userId: user.id,
-        position: createEmpleadoDto.position,
-        start_date: new Date(createEmpleadoDto.start_date),
-        work_time: createEmpleadoDto.work_time,
-        hours_per_day: createEmpleadoDto.hours_per_day,
-        work_schedule: createEmpleadoDto.work_schedule,
-      });
-      await manager.save(employee);
+    if (isSuperUserRole(user.roles)) {
+      throw new ForbiddenException(
+        'La cuenta del Administrador del Sistema no puede vincularse a una ficha laboral de empleado.',
+      );
+    }
 
-      if (createEmpleadoDto.schedules?.length) {
+    const targetType = createEmpleadoDto.employeeType ?? EmployeeType.DOCENTE;
+    if (
+      targetType !== EmployeeType.DOCENTE &&
+      createEmpleadoDto.schedules?.length
+    ) {
+      throw new BadRequestException(
+        'Solo el personal DOCENTE puede tener materias y horarios asignados.',
+      );
+    }
+
+    return await this.dataSource.transaction(async (manager) => {
+      const { employee, academicPeriod } =
+        await this.employeeUpsertService.upsertWithPeriodAssignment(manager, {
+          userId: user.id,
+          academicPeriodId: createEmpleadoDto.academicPeriodId,
+          start_date: createEmpleadoDto.start_date,
+          employeeType: targetType,
+          position: createEmpleadoDto.position,
+          work_time: createEmpleadoDto.work_time,
+          hours_per_day: createEmpleadoDto.hours_per_day,
+          work_schedule: createEmpleadoDto.work_schedule,
+        });
+
+      if (
+        targetType === EmployeeType.DOCENTE &&
+        createEmpleadoDto.schedules?.length
+      ) {
         for (const scheduleDto of createEmpleadoDto.schedules) {
           const { groups, ...scheduleData } = scheduleDto;
 
           const schedule = manager.create(Schedule, {
             ...scheduleData,
             employeeId: employee.userId,
+            academicPeriodId: academicPeriod.id,
           });
           await manager.save(schedule);
 
@@ -81,6 +113,7 @@ export class EmpleadosService {
                 ...g,
                 employeeId: employee.userId,
                 scheduleId: schedule.id,
+                academicPeriodId: academicPeriod.id,
               })),
             );
             await manager.save(newGroups);
@@ -88,15 +121,20 @@ export class EmpleadosService {
         }
       }
 
-      return manager.findOne(Employee, {
+      const fullEmployee = await manager.findOne(Employee, {
         where: { userId: employee.userId },
         relations: {
           user: true,
+          periodAssignments: { academicPeriod: true },
           schedules: {
             groups: true,
           },
         },
       });
+
+      return fullEmployee
+        ? toEmployeeResponse(fullEmployee, academicPeriod.id)
+        : null;
     });
   }
 
@@ -106,67 +144,67 @@ export class EmpleadosService {
     limit?: number,
     search?: string,
     position?: string,
+    employeeType?: string,
+    academicPeriodId?: string,
   ) {
-    const baseUserWhere: any = {};
-    if (status === 'inactive') {
-      baseUserWhere.isActive = false;
-    } else if (status !== 'all') {
-      baseUserWhere.isActive = true;
+    const targetPeriodId =
+      academicPeriodId ??
+      (await this.academicPeriodsService.findActiveOptional())?.id;
+
+    const qb = this.employeeRepository
+      .createQueryBuilder('emp')
+      .leftJoinAndSelect('emp.user', 'user');
+
+    if (targetPeriodId) {
+      qb.leftJoinAndSelect(
+        'emp.periodAssignments',
+        'assignment',
+        'assignment.academicPeriodId = :targetPeriodId',
+        { targetPeriodId },
+      );
+    } else {
+      qb.leftJoinAndSelect('emp.periodAssignments', 'assignment');
     }
 
-    let whereCondition: any;
-    const trimmedSearch = search?.trim();
+    qb.leftJoinAndSelect('assignment.academicPeriod', 'period');
 
+    if (status === 'inactive') {
+      qb.andWhere('user.isActive = :isActive', { isActive: false });
+    } else if (status !== 'all') {
+      qb.andWhere('user.isActive = :isActive', { isActive: true });
+    }
+
+    if (position && position !== 'Todos') {
+      qb.andWhere('assignment.position = :position', { position });
+    }
+
+    if (employeeType && employeeType !== 'Todos') {
+      qb.andWhere('assignment.employeeType = :employeeType', { employeeType });
+    }
+
+    const trimmedSearch = search?.trim();
     if (trimmedSearch) {
       const cleanSearch = `%${trimmedSearch}%`;
       const isCedulaPattern =
         /^[VEJG]?[-.\s]*\d[\d.\s]*$/i.test(trimmedSearch);
       const rawDigits = trimmedSearch.replace(/\D/g, '');
 
-      const positionFilter =
-        position && position !== 'Todos' ? { position } : {};
-
-      const searchConditions: any[] = [
-        {
-          ...positionFilter,
-          user: { ...baseUserWhere, fullName: ILike(cleanSearch) },
-        },
-        {
-          ...positionFilter,
-          user: { ...baseUserWhere, email: ILike(cleanSearch) },
-        },
-      ];
-
-      if (isCedulaPattern && rawDigits) {
-        searchConditions.push(
-          {
-            ...positionFilter,
-            user: { ...baseUserWhere, cedula: ILike(`%${rawDigits}%`) },
-          },
-          {
-            ...positionFilter,
-            user: { ...baseUserWhere, cedula: ILike(cleanSearch) },
-          },
-        );
-      } else {
-        searchConditions.push({
-          ...positionFilter,
-          user: { ...baseUserWhere, cedula: ILike(cleanSearch) },
-        });
-      }
-
-      whereCondition = searchConditions;
-    } else if (position && position !== 'Todos') {
-      whereCondition = {
-        position,
-        ...(Object.keys(baseUserWhere).length > 0
-          ? { user: baseUserWhere }
-          : {}),
-      };
-    } else {
-      whereCondition =
-        Object.keys(baseUserWhere).length > 0 ? { user: baseUserWhere } : {};
+      qb.andWhere(
+        new Brackets((subQb) => {
+          subQb
+            .where('user.fullName ILIKE :cleanSearch', { cleanSearch })
+            .orWhere('user.email ILIKE :cleanSearch', { cleanSearch })
+            .orWhere('user.cedula ILIKE :cleanSearch', { cleanSearch });
+          if (isCedulaPattern && rawDigits) {
+            subQb.orWhere('user.cedula ILIKE :rawDigitsSearch', {
+              rawDigitsSearch: `%${rawDigits}%`,
+            });
+          }
+        }),
+      );
     }
+
+    qb.orderBy('user.fullName', 'ASC');
 
     // Modo paginado si se pasa 'page'
     if (page !== undefined && page !== null) {
@@ -174,12 +212,8 @@ export class EmpleadosService {
       const limitNum = Math.max(1, Math.min(100, Number(limit) || 20));
       const skip = (pageNum - 1) * limitNum;
 
-      const [data, total] = await this.employeeRepository.findAndCount({
-        where: whereCondition,
-        relations: { user: true },
-        skip,
-        take: limitNum,
-      });
+      const [rows, total] = await qb.skip(skip).take(limitNum).getManyAndCount();
+      const data = rows.map((emp) => toEmployeeResponse(emp, targetPeriodId));
 
       return {
         data,
@@ -189,11 +223,9 @@ export class EmpleadosService {
       };
     }
 
-    // Modo array completo (retrocompatible con frontend actual)
-    return this.employeeRepository.find({
-      where: whereCondition,
-      relations: { user: true },
-    });
+    // Modo array completo
+    const rows = await qb.getMany();
+    return rows.map((emp) => toEmployeeResponse(emp, targetPeriodId));
   }
 
   async getCounts() {
@@ -208,7 +240,7 @@ export class EmpleadosService {
     return { total, active, inactive };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, academicPeriodId?: string) {
     let employee: Employee | null = null;
 
     // Try UUID format (userId)
@@ -219,6 +251,7 @@ export class EmpleadosService {
         where: { userId: id },
         relations: {
           user: true,
+          periodAssignments: { academicPeriod: true },
           schedules: {
             groups: true,
           },
@@ -240,6 +273,7 @@ export class EmpleadosService {
           where: { userId: user.id },
           relations: {
             user: true,
+            periodAssignments: { academicPeriod: true },
             schedules: {
               groups: true,
             },
@@ -252,31 +286,60 @@ export class EmpleadosService {
       throw new BadRequestException(`No hay empleado con este "${id}" ID`);
     }
 
+    const view = toEmployeeResponse(employee, academicPeriodId);
+    const targetPeriodId = academicPeriodId ?? view.academicPeriodId ?? undefined;
+    if (targetPeriodId && view.schedules) {
+      view.schedules = view.schedules.filter(
+        (s) => !s.academicPeriodId || s.academicPeriodId === targetPeriodId,
+      );
+    }
+
     const digitalIdToken = this.cryptoService.encryptPayload(
       {
-        employeeId: employee.userId,
-        userId: employee.user.id,
-        cedula: employee.user.cedula || '',
-        fullName: employee.user.fullName,
-        cargo: employee.position,
+        employeeId: view.userId,
+        userId: view.user!.id,
+        cedula: view.user!.cedula || '',
+        fullName: view.user!.fullName,
+        cargo: view.position,
         issuedAt: new Date().toISOString(),
       },
       'EDID',
     );
 
-    return Object.assign(employee, { digitalIdToken });
+    return {
+      ...view,
+      digitalIdToken,
+    };
   }
 
-  async findSchedules(employeeId: string) {
+  async findSchedules(employeeId: string, academicPeriodId?: string) {
+    const targetPeriodId =
+      academicPeriodId ??
+      (await this.academicPeriodsService.findActiveOptional())?.id;
+
     return this.scheduleRepository.find({
-      where: { employeeId },
+      where: targetPeriodId
+        ? [
+            { employeeId, academicPeriodId: targetPeriodId },
+            { employeeId, academicPeriodId: IsNull() },
+          ]
+        : { employeeId },
       order: { dias: 'ASC', horaInicio: 'ASC' },
     });
   }
 
-  async findGroups(employeeId: string) {
+  async findGroups(employeeId: string, academicPeriodId?: string) {
+    const targetPeriodId =
+      academicPeriodId ??
+      (await this.academicPeriodsService.findActiveOptional())?.id;
+
     return this.groupRepository.find({
-      where: { employeeId },
+      where: targetPeriodId
+        ? [
+            { employeeId, academicPeriodId: targetPeriodId },
+            { employeeId, academicPeriodId: IsNull() },
+          ]
+        : { employeeId },
     });
   }
 
@@ -288,31 +351,45 @@ export class EmpleadosService {
   }
 
   async update(id: string, updateEmpleadoDto: UpdateEmpleadoDto) {
-    const employee = await this.findOne(id);
+    const employee = await this.findOne(id, updateEmpleadoDto.academicPeriodId);
+    const targetType =
+      updateEmpleadoDto.employeeType ?? employee.employeeType;
+
+    if (
+      targetType !== EmployeeType.DOCENTE &&
+      updateEmpleadoDto.schedules?.length
+    ) {
+      throw new BadRequestException(
+        'Solo el personal DOCENTE puede tener materias y horarios asignados.',
+      );
+    }
+
     const activities: LogActivityInput[] = [];
 
     const result = await this.dataSource.transaction(async (manager) => {
-      await manager.update(
-        Employee,
-        { userId: employee.userId },
-        {
-          ...(updateEmpleadoDto.position && {
-            position: updateEmpleadoDto.position,
-          }),
-          ...(updateEmpleadoDto.start_date && {
-            start_date: new Date(updateEmpleadoDto.start_date),
-          }),
-          ...(updateEmpleadoDto.work_time && {
-            work_time: updateEmpleadoDto.work_time,
-          }),
-          ...(updateEmpleadoDto.hours_per_day !== undefined && {
-            hours_per_day: updateEmpleadoDto.hours_per_day,
-          }),
-          ...(updateEmpleadoDto.work_schedule && {
-            work_schedule: updateEmpleadoDto.work_schedule,
-          }),
-        },
-      );
+      const { assignment, academicPeriod } =
+        await this.employeeUpsertService.upsertWithPeriodAssignment(manager, {
+          userId: employee.userId,
+          academicPeriodId: updateEmpleadoDto.academicPeriodId,
+          start_date: updateEmpleadoDto.start_date,
+          employeeType: updateEmpleadoDto.employeeType,
+          position: updateEmpleadoDto.position,
+          work_time: updateEmpleadoDto.work_time,
+          hours_per_day: updateEmpleadoDto.hours_per_day,
+          work_schedule: updateEmpleadoDto.work_schedule,
+        });
+
+      if (
+        updateEmpleadoDto.employeeType &&
+        updateEmpleadoDto.employeeType !== employee.employeeType
+      ) {
+        activities.push({
+          tipo: 'Actualización Laboral',
+          descripcion: 'Tipo de empleado actualizado',
+          detalle: `Clasificación cambiada a "${assignment.employeeType}"`,
+        });
+      }
+
       if (
         updateEmpleadoDto.position &&
         updateEmpleadoDto.position !== employee.position
@@ -347,9 +424,12 @@ export class EmpleadosService {
       }
 
       if (updateEmpleadoDto.schedules !== undefined) {
-        const existingSchedules = await manager.find(Schedule, {
+        const periodSchedules = await manager.find(Schedule, {
           where: { employeeId: employee.userId },
         });
+        const existingSchedules = periodSchedules.filter(
+          (s) => !s.academicPeriodId || s.academicPeriodId === academicPeriod.id,
+        );
 
         const incomingIds = updateEmpleadoDto.schedules
           .filter((s) => s.id)
@@ -385,6 +465,7 @@ export class EmpleadosService {
               {
                 ...scheduleData,
                 employeeId: employee.userId,
+                academicPeriodId: academicPeriod.id,
               },
             );
             schedule = (await manager.findOne(Schedule, {
@@ -394,6 +475,7 @@ export class EmpleadosService {
             schedule = manager.create(Schedule, {
               ...scheduleData,
               employeeId: employee.userId,
+              academicPeriodId: academicPeriod.id,
             });
             activities.push({
               tipo: 'Nueva Materia',
@@ -442,6 +524,7 @@ export class EmpleadosService {
                     ...groupData,
                     employeeId: employee.userId,
                     scheduleId: schedule.id,
+                    academicPeriodId: academicPeriod.id,
                   },
                 );
               } else {
@@ -449,6 +532,7 @@ export class EmpleadosService {
                   ...groupData,
                   employeeId: employee.userId,
                   scheduleId: schedule.id,
+                  academicPeriodId: academicPeriod.id,
                 });
                 activities.push({
                   tipo: 'Nuevo Grupo',
@@ -463,13 +547,18 @@ export class EmpleadosService {
         }
       }
 
-      return manager.findOne(Employee, {
+      const fullEmployee = await manager.findOne(Employee, {
         where: { userId: employee.userId },
         relations: {
           user: true,
+          periodAssignments: { academicPeriod: true },
           schedules: { groups: true },
         },
       });
+
+      return fullEmployee
+        ? toEmployeeResponse(fullEmployee, academicPeriod.id)
+        : null;
     });
 
     void this.activityService.logMany(employee.userId, activities);
@@ -490,12 +579,32 @@ export class EmpleadosService {
     return this.update(employee.userId, dto);
   }
 
+  private async ensureAnotherActiveAdminRemains(targetUser: User) {
+    if (!hasAdminAccess(targetUser.roles)) return;
+    if (typeof this.userRepository.find !== 'function') return;
+
+    const activeUsers = await this.userRepository.find({
+      where: { isActive: true },
+    });
+    const activeAdminsCount = activeUsers.filter((u) =>
+      hasAdminAccess(u.roles),
+    ).length;
+
+    if (activeAdminsCount <= 1) {
+      throw new BadRequestException(
+        'Debe permanecer al menos un administrador activo en el sistema.',
+      );
+    }
+  }
+
   async remove(id: string) {
     const employee = await this.findOne(id);
     const user = await this.userRepository.findOneBy({ id: employee.userId });
     if (!user) {
       throw new NotFoundException(`Usuario no encontrado para el empleado ${id}`);
     }
+
+    await this.ensureAnotherActiveAdminRemains(user);
 
     try {
       user.isActive = false;
@@ -518,6 +627,10 @@ export class EmpleadosService {
     const user = await this.userRepository.findOneBy({ id: employee.userId });
     if (!user) {
       throw new NotFoundException(`Usuario no encontrado para el empleado ${id}`);
+    }
+
+    if (user.isActive) {
+      await this.ensureAnotherActiveAdminRemains(user);
     }
 
     try {

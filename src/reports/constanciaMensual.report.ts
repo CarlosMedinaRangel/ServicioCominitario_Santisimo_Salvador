@@ -4,6 +4,7 @@ import { headerSection } from './sections/header.section';
 import { DateFormatter } from 'src/helpers/date-formatter';
 import { User } from 'src/auth/entities/auth.entity';
 import { Employee } from 'src/empleados/entities/employee.entity';
+import { EmployeePeriodAssignment } from 'src/empleados/entities/employee-period-assignment.entity';
 import { DocumentVerification } from 'src/documents/entities/document-verification.entity';
 
 const styles: StyleDictionary = {
@@ -58,10 +59,10 @@ interface MonthlyReportProps {
   secondarySignerPosition?: string;
   employeeName: User['fullName'];
   employeeCedula: NonNullable<User['cedula']>;
-  employeePosition: Employee['position'];
+  employeePosition: EmployeePeriodAssignment['position'];
   employeeStartDate: Employee['start_date'];
-  employeeHours: Employee['hours_per_day'];
-  employeeWorkSchedule: Employee['work_schedule'];
+  employeeHours: EmployeePeriodAssignment['hours_per_day'];
+  employeeWorkSchedule: EmployeePeriodAssignment['work_schedule'];
   employerCompany: string;
   month: string;
   issueDate?: Date | string;
