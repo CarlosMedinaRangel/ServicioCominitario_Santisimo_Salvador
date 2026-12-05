@@ -22,11 +22,13 @@ import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { TurnstileService } from './services/turnstile.service';
 import { UpdateUserDto } from './dto/update-auth.dto';
 import { CryptoService } from 'src/crypto/crypto.service';
+import { subject } from '@casl/ability';
 import {
   ValidRoles,
   hasAdminAccess,
   isSuperUserRole,
 } from './interfaces/valid-roles';
+import { CaslAbilityFactory } from '../casl/casl-ability.factory';
 import { toEmployeeResponse } from '../empleados/mappers/employee-response.mapper';
 import {
   ActivityService,
@@ -46,6 +48,7 @@ export class AuthService {
     private readonly turnstileService: TurnstileService,
     private readonly cryptoService: CryptoService,
     private readonly activityService: ActivityService,
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) {}
 
   async create(secureUrl, publicId, CreateUserDto: CreateUserDto) {
@@ -167,7 +170,7 @@ export class AuthService {
     }
 
     return {
-      ...toSafeUser(user),
+      ...toSafeUser(user, this.caslAbilityFactory.packRulesForUser(user)),
       token: this.getJWTToken({
         id: user.id,
         tokenVersion: user.tokenVersion ?? 1,
@@ -228,7 +231,7 @@ export class AuthService {
     }
 
     return {
-      user: toSafeUser(user),
+      user: toSafeUser(user, this.caslAbilityFactory.packRulesForUser(user)),
       employee: employeeView,
       digitalIdToken,
     };
@@ -248,7 +251,7 @@ export class AuthService {
   }
 
   checkAuthStatus(user: User): SafeUser {
-    return toSafeUser(user);
+    return toSafeUser(user, this.caslAbilityFactory.packRulesForUser(user));
   }
 
   async update(
@@ -279,7 +282,16 @@ export class AuthService {
 
     if (!userActual) throw new UnauthorizedException('Usuario no encontrado');
 
-    if (isSuperUserRole(userActual.roles) && !isSelfUpdate) {
+    if (
+      requestingUser &&
+      !isSelfUpdate &&
+      !this.caslAbilityFactory
+        .createForUser(requestingUser)
+        .can(
+          'update',
+          subject('User', { id: userActual.id, roles: userActual.roles }),
+        )
+    ) {
       throw new ForbiddenException(
         'Solo el Administrador del Sistema puede modificar su propia cuenta.',
       );
@@ -374,7 +386,10 @@ export class AuthService {
     try {
       const result = await this.userRepository.save(user);
       await this.activityService.logMany(userId, activities);
-      return toSafeUser(result);
+      return toSafeUser(
+        result,
+        isSelfUpdate ? this.caslAbilityFactory.packRulesForUser(result) : undefined,
+      );
     } catch (error: any) {
       this.handleDBErrors(error);
     }
@@ -408,6 +423,7 @@ export class AuthService {
       );
     }
 
+    const actorAbility = this.caslAbilityFactory.createForUser(actor);
     if (
       uniqueRoles.includes(ValidRoles.superUser) ||
       isSuperUserRole(target.roles)
@@ -418,7 +434,13 @@ export class AuthService {
     }
 
     const willHaveAdmin = hasAdminAccess(uniqueRoles);
-    if (target.id === actor.id && !willHaveAdmin) {
+    if (
+      !actorAbility.can(
+        'updateRole',
+        subject('User', { id: target.id, roles: target.roles }),
+      ) ||
+      (target.id === actor.id && !willHaveAdmin)
+    ) {
       throw new ForbiddenException(
         'No puedes quitarte el rol de administrador a tu propia cuenta.',
       );

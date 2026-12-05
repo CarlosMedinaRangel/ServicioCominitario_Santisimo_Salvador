@@ -56,7 +56,7 @@
 | D-23 | 4 QR libraries | `defer` | All kept (3 purposes) |
 | D-25 | Very new majors (React 19, Vite 8) | `monitor` | Watch for breakage |
 | D-31 | Missing backward navigation / return button in Edit Employee flow | `resolved` | Added return controls and back arrows in edit/register views |
-| D-32 | Comprehensive responsive design deficit: UI adapted solely for mobile, missing desktop & tablet adaptations across all pages | `fix-now` | Global platform views (`pages/`) |
+| D-32 | Comprehensive responsive design deficit: UI adapted solely for mobile, missing desktop & tablet adaptations across all pages | `resolved` | Validated iteratively across mobile/tablet/laptop/desktop during Phase 2; final post-Phase 4 regression check scheduled after templates & new UI |
 | D-33 | Paginated API Response Zod Schemas | `resolved` | Adapt frontend Zod schemas in `src/schemas/` to handle structured paginated wrapper (`{ data: T[], total, page, totalPages }`) for `/empleados` and `/documents` |
 
 ---
@@ -117,7 +117,7 @@
 - [x] Auth Endpoint Refactoring: Standardized `/auth/check-status` to `/auth/me` without sliding cookie renewal, synced with frontend `auth.api.ts`
 - [x] Universal Sensitive Column Rule: Enforced `{ select: false }` and omitted `@ApiProperty` on internal security/audit fields across entities
 - [x] Bootstrap frontend test infrastructure (Full 7-Phase Vitest test suite completed: 123 tests across 16 files covering schemas, formatters with Gregorian/leap-year handling, Zustand stores, query hooks, QR decoders, and RoleGuard)
-- [ ] Fix D-32: Adapt platform UI for desktop/tablet screens (currently mobile-only focused)
+- [x] Fix D-32: Adapt platform UI for desktop/tablet screens (currently mobile-only focused)
 
 ### Phase 2: Architecture Cleanup & Historical Foundations (Next Milestone)
 
@@ -141,12 +141,12 @@
 - [ ] Confirmar con Secretaría/RR.HH.: (a) significado operativo exacto de `Horas dedicación`, (b) nombres oficiales de los 5 cargos `isVerified=false` (`PSI`, `CDEM`, `CDE`, `CPD`, `CC`), (c) fuente oficial `PLANTEL` vs. `SISTEMA` ante discrepancias, y (d) si `Beneficio de Alimentación` es único o diferenciado por `EmployeeType`
 - [ ] Evaluar migración de rol `ValidRoles.user` -> `ValidRoles.employee` (`Empleado`) cuando se habiliten cuentas de estudiantes/representantes (por ahora la UI muestra `"Empleado"` y `ValidRoles.user` se mantiene para compatibilidad)
 
-#### Slice 3.0 (Inmediato Siguiente): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)
-- [ ] **3.0.1 — Motor Único de Políticas (`CaslModule` & `CaslAbilityFactory`):**
-  - [ ] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-user` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `DocumentVerification`, `User`, `SuperUser`, futuros roles como `director`/`coordinador`/`secretaria`) y reglas por propiedad/condición (`userId === user.id`)
-  - [ ] Reemplazar chequeos dispersos (`@Auth(ValidRoles.admin)` acoplado a nombres de rol, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-user` y límites por rol) por `@CheckPolicies(...)` + `PoliciesGuard` y `ForbiddenError.from(ability)`
-- [ ] **3.0.2 — Contrato Backend → Frontend sin Duplicación de Reglas (`packRules`):**
-  - [ ] Exportar las reglas compiladas del usuario autenticado (`packRules(ability.rules)`) dentro del response de `/auth/login` y `/auth/me` para que el backend sea la única fuente de verdad de accesos y el frontend no defina permisos estáticos por rol en tiempo de desarrollo
+#### Slice 3.0 (Completado): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)
+- [x] **3.0.1 — Motor Único de Políticas (`CaslModule` & `CaslAbilityFactory`):**
+  - [x] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-user` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `Document`, `User`, `Seed`) y reglas por propiedad/condición (`userId === user.id`, `recipientId === user.id`, protección `super-user`)
+  - [x] Reemplazar chequeos dispersos (`@Auth(...)`, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-user`) por `@Authorize(...)` / `@CheckPolicies(...)` + `PoliciesGuard`
+- [x] **3.0.2 — Contrato Backend → Frontend sin Duplicación de Reglas (`packRules`):**
+  - [x] Exportar las reglas compiladas del usuario autenticado (`packRules(ability.rules)`) dentro del response de `/auth/login`, `/auth/me`, `/auth/me/employee` y self-update para que el backend sea la única fuente de verdad de accesos y el frontend hidrate capacidades dinámicamente
 
 #### Slice 3A: Limpieza de Prototipo, Extensiones Base de Datos y Parser Seguro
 - [ ] **3A.1 — Retiro de `Schedule`, desacople de `Group` y limpieza de jornada prototipo:**
@@ -206,6 +206,8 @@
 #### Slice 4B: Recibos de Pago Mensuales (`DocumentType.RECIBO_PAGO`) (Post-Constancia)
 - [ ] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**
   - [ ] Reutilizar `PayrollSnapshot` (incluyendo ahora asignaciones + deducciones reales `SSO`, `RPE`, `FAOV` + neto a pagar) con sello QR criptográfico
+- [ ] **4B.2 — Verificación Final Responsive Post-Phase 4:**
+  - [ ] Revisión humana final multi-resolución (móvil/tablet/laptop/desktop) tras incorporar formularios, catálogos, nómina y vistas de Phase 3–4 para confirmar que no hay regresiones visuales
 
 ---
 

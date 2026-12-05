@@ -8,6 +8,7 @@ import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { TurnstileService } from '../../src/auth/services/turnstile.service';
 import { CryptoService } from '../../src/crypto/crypto.service';
 import { ActivityService } from '../../src/empleados/activity-service/activity-service.service';
+import { CaslModule } from '../../src/casl/casl.module';
 import { MockType, createMockUser } from './user.fixture';
 
 export interface AuthMocks {
@@ -54,6 +55,7 @@ export async function createAuthServiceTestModule(
   };
 
   const moduleRef = await Test.createTestingModule({
+    imports: [CaslModule],
     providers: [
       AuthService,
       { provide: getRepositoryToken(User), useValue: mocks.userRepo },

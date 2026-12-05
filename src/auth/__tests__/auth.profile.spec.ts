@@ -155,7 +155,10 @@ describe('AuthService - Profiles, Status & Updates', () => {
     });
 
     it('should throw BadRequestException if non-admin attempts to change password without currentPassword', async () => {
-      const requestingUser = createMockUser({ roles: [ValidRoles.user] });
+      const requestingUser = createMockUser({
+        id: 'user-123',
+        roles: [ValidRoles.user],
+      });
 
       await expect(
         service.update(
@@ -170,7 +173,10 @@ describe('AuthService - Profiles, Status & Updates', () => {
 
     it('should throw BadRequestException if user supplies incorrect currentPassword', async () => {
       (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-      const requestingUser = createMockUser({ roles: [ValidRoles.user] });
+      const requestingUser = createMockUser({
+        id: 'user-123',
+        roles: [ValidRoles.user],
+      });
 
       await expect(
         service.update(
