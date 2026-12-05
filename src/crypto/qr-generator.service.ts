@@ -13,10 +13,10 @@ export class QrGeneratorService {
   ): Promise<string> {
     return QRCode.toDataURL(text, {
       errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 200,
+      margin: 4,
+      width: 300,
       color: {
-        dark: '#1e293b', // Deep slate for crisp print contrast
+        dark: '#0f172a',
         light: '#ffffff',
       },
       ...options,
