@@ -80,7 +80,7 @@ describe('AuthService - Registration (create)', () => {
     });
 
     await expect(service.create(null, null, createUserDto)).rejects.toThrow(
-      BadRequestException,
+      'Ya existe un usuario registrado con ese correo electrónico.',
     );
   });
 });

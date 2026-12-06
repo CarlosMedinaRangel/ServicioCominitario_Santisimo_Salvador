@@ -260,4 +260,24 @@ describe('DocumentsService - Queries, Revocation & Pagination', () => {
     });
   });
 
+  describe('findOne', () => {
+    it('should omit verificationCode by default and explicitly select it when includeVerificationCode is true', async () => {
+      const doc = createMockDocumentVerification({ id: 'doc-1' });
+      (mockDocRepo.findOne as jest.Mock).mockResolvedValue(doc);
+
+      await service.findOne('doc-1');
+      expect(mockDocRepo.findOne).toHaveBeenLastCalledWith({
+        where: { id: 'doc-1' },
+      });
+
+      await service.findOne('doc-1', true);
+      expect(mockDocRepo.findOne).toHaveBeenLastCalledWith({
+        where: { id: 'doc-1' },
+        select: expect.objectContaining({
+          id: true,
+          verificationCode: true,
+        }),
+      });
+    });
+  });
 });

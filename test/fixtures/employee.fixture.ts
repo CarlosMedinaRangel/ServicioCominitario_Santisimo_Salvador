@@ -9,9 +9,15 @@ export type EmployeeFixtureOverrides = (
 ) & {
   position?: string;
   employeeType?: EmployeeType;
-  work_time?: string;
-  hours_per_day?: number;
-  work_schedule?: string;
+  work_time?: string | null;
+  hours_per_day?: number | null;
+  work_schedule?: string | null;
+  cargoCode?: string | null;
+  educationLevelCode?: string | null;
+  categorySystem?: string | null;
+  categorySchool?: string | null;
+  weeklyHours?: number | null;
+  dedicationHours?: number | null;
   academicPeriodId?: string;
 };
 
@@ -39,6 +45,12 @@ export function createMockEmployee(
     work_time,
     hours_per_day,
     work_schedule,
+    cargoCode,
+    educationLevelCode,
+    categorySystem,
+    categorySchool,
+    weeklyHours,
+    dedicationHours,
     academicPeriodId,
     ...entityOverrides
   } = overrides;
@@ -59,9 +71,18 @@ export function createMockEmployee(
         academicPeriodId: academicPeriodId ?? 'period-active-id',
         employeeType: employeeType ?? EmployeeType.DOCENTE,
         position: position ?? 'Docente Titular',
-        work_time: work_time ?? '08:00:00',
-        hours_per_day: hours_per_day ?? 8,
-        work_schedule: work_schedule ?? 'Lunes a Viernes, 7:00am - 1:00pm',
+        work_time: work_time !== undefined ? work_time : '08:00:00',
+        hours_per_day: hours_per_day !== undefined ? hours_per_day : 8,
+        work_schedule:
+          work_schedule !== undefined
+            ? work_schedule
+            : 'Lunes a Viernes, 7:00am - 1:00pm',
+        cargoCode: cargoCode ?? null,
+        educationLevelCode: educationLevelCode ?? null,
+        categorySystem: categorySystem ?? null,
+        categorySchool: categorySchool ?? null,
+        weeklyHours: weeklyHours ?? null,
+        dedicationHours: dedicationHours ?? null,
         academicPeriod: {
           id: academicPeriodId ?? 'period-active-id',
           label: 'Septiembre 2026 - Julio 2027',
@@ -75,8 +96,6 @@ export function createMockEmployee(
         updatedAt: new Date('2026-09-01T00:00:00.000Z'),
       },
     ],
-    schedules: [],
-    groups: [],
     activities: [],
   } satisfies EntityData<Employee>;
 

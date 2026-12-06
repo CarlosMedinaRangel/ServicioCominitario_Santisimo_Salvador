@@ -68,19 +68,11 @@ describe('EmpleadosService - Manual Creation (create)', () => {
     work_time: '07:30',
     hours_per_day: 6,
     work_schedule: 'Lunes a Viernes',
-    schedules: [
-      {
-        nombre: 'Ciencias Naturales',
-        aula: 'Lab 101',
-        dias: ['Lunes'],
-        horaInicio: '07:30',
-        horaFin: '12:00',
-        icono: 'flask',
-        groups: [
-          { nombre: '1er Año A', cantidadEstudiantes: 28 },
-        ],
-      },
-    ],
+    weeklyHours: 36,
+    dedicationHours: 36,
+    religion: 'Católica',
+    academicTitleCode: 'P',
+    cargoCode: 'DOC-III',
   });
 
   it('should throw BadRequestException if user with given userId does not exist', async () => {
@@ -92,7 +84,7 @@ describe('EmpleadosService - Manual Creation (create)', () => {
     );
   });
 
-  it('should create employee, schedules, and groups inside a transaction and return populated record', async () => {
+  it('should create employee and period assignment inside a transaction and return populated record', async () => {
     const mockUser = createMockUser({ id: MOCK_USER_ID });
     (mockUserRepo.findOneBy as jest.Mock).mockResolvedValue(mockUser);
 
