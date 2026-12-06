@@ -12,7 +12,7 @@ export class EmployeeRepository extends Repository<Employee> {
   }
 
   /**
-   * Loads an employee with user profile, period assignments, schedules, and groups.
+   * Loads an employee with user profile, period assignments, and activities.
    */
   findOneWithPeriodContext(userId: string): Promise<Employee | null> {
     return this.findOne({
@@ -20,8 +20,6 @@ export class EmployeeRepository extends Repository<Employee> {
       relations: {
         user: true,
         periodAssignments: { academicPeriod: true },
-        schedules: true,
-        groups: true,
         activities: true,
       },
     });

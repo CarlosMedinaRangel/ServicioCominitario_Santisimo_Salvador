@@ -8,8 +8,11 @@ import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
 import {
   extractRowData,
+  formatCedulaLookupCandidates,
+  formatCedulaValue,
   formatDateValue,
   normalizeTime,
+  parseDateValueOrNull,
   UploadError,
   UploadResult,
 } from '../utils/excel-parser.util';
@@ -83,11 +86,11 @@ export class ExcelUploadService {
               });
             }
             if (!user && data.cedula) {
-              let cedulaLookup = String(data.cedula)
-                .replace(/\./g, '')
-                .toUpperCase();
-              if (!cedulaLookup.startsWith('V')) cedulaLookup = 'V' + cedulaLookup;
-              user = await userRepo.findOneBy({ cedula: cedulaLookup });
+              const candidates = formatCedulaLookupCandidates(String(data.cedula));
+              for (const candidate of candidates) {
+                user = await userRepo.findOneBy({ cedula: candidate });
+                if (user) break;
+              }
             }
 
             if (user) {
@@ -101,9 +104,7 @@ export class ExcelUploadService {
               if (data.email)
                 userUpdates.email = String(data.email).toLowerCase().trim();
               if (data.cedula) {
-                let c = String(data.cedula).replace(/\./g, '').toUpperCase();
-                if (!c.startsWith('V')) c = 'V' + c;
-                userUpdates.cedula = c;
+                userUpdates.cedula = formatCedulaValue(String(data.cedula));
               }
               if (data.telefono)
                 userUpdates.telefono = String(data.telefono).replace(/\D/g, '');
@@ -121,9 +122,7 @@ export class ExcelUploadService {
                 isActive: true,
               });
               if (data.cedula) {
-                let c = String(data.cedula).replace(/\./g, '').toUpperCase();
-                if (!c.startsWith('V')) c = 'V' + c;
-                draftUser.cedula = c;
+                draftUser.cedula = formatCedulaValue(String(data.cedula));
               }
               if (data.telefono)
                 draftUser.telefono = String(data.telefono).replace(/\D/g, '');
@@ -135,10 +134,8 @@ export class ExcelUploadService {
             }
 
             // ── Buscar o crear empleado y asignación de período vía dominio compartido ─
-            // El upload masivo NO crea schedules ni groups — esos se asignan
-            // después desde el formulario individual (y solo aplican a DOCENTE).
             const parsedStartDate = (() => {
-              const dateStr = formatDateValue(data.start_date);
+              const dateStr = parseDateValueOrNull(data.start_date);
               const parsed = dateStr
                 ? new Date(`${dateStr}T00:00:00.000Z`)
                 : new Date();
@@ -168,15 +165,24 @@ export class ExcelUploadService {
                   start_date: parsedStartDate,
                   employeeType: resolvedType,
                   position: data.position ? String(data.position) : 'General',
+                  weeklyHours:
+                    data.weeklyHours !== undefined && data.weeklyHours !== ''
+                      ? Number(data.weeklyHours)
+                      : undefined,
+                  dedicationHours:
+                    data.dedicationHours !== undefined &&
+                    data.dedicationHours !== ''
+                      ? Number(data.dedicationHours)
+                      : undefined,
                   work_time: data.work_time
                     ? normalizeTime(String(data.work_time))
-                    : '08:00',
+                    : undefined,
                   hours_per_day: data.hours_per_day
                     ? Number(data.hours_per_day)
-                    : 8,
+                    : undefined,
                   work_schedule: data.work_schedule
                     ? String(data.work_schedule)
-                    : 'Lunes a Viernes, 8am - 4pm',
+                    : undefined,
                 },
               );
 

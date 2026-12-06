@@ -14,7 +14,6 @@ import { DocumentVerification } from '../documents/entities/document-verificatio
 import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
-import { ScheduleSeeder } from './seeders/schedule.seeder';
 import { ActivitySeeder } from './seeders/activity.seeder';
 import { DocumentSeeder } from './seeders/document.seeder';
 
@@ -41,7 +40,6 @@ export class SeedService {
     private readonly academicPeriodSeeder: AcademicPeriodSeeder,
     private readonly userSeeder: UserSeeder,
     private readonly employeeSeeder: EmployeeSeeder,
-    private readonly scheduleSeeder: ScheduleSeeder,
     private readonly activitySeeder: ActivitySeeder,
     private readonly documentSeeder: DocumentSeeder,
   ) { }
@@ -60,7 +58,6 @@ export class SeedService {
     const periods = await this.academicPeriodSeeder.run();
     const users = await this.userSeeder.run();
     const employees = await this.employeeSeeder.run(users, periods);
-    const schedules = await this.scheduleSeeder.run(employees, periods);
     const activities = await this.activitySeeder.run(employees);
     const documents = await this.documentSeeder.run(users, employees);
 
@@ -69,8 +66,6 @@ export class SeedService {
       academicPeriodsCount: 2,
       usersCount: 1 + 6 + users.bulk.length,
       employeesCount: 6 + employees.bulk.length,
-      schedulesCount: schedules.schedulesCount,
-      groupsCount: schedules.groupsCount,
       activitiesCount: activities.activitiesCount,
       documentsCount: documents.totalCount,
     };

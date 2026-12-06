@@ -9,17 +9,26 @@ import { type SafeUser, toSafeUser } from '../../auth/dto/user-response.dto';
 export interface ResolvedEmployeeResponse {
   userId: Employee['userId'];
   start_date: Employee['start_date'];
+  religion: Employee['religion'];
+  hireDateAvec: Employee['hireDateAvec'];
+  hireDateOfficial: Employee['hireDateOfficial'];
+  academicTitleCode: Employee['academicTitleCode'];
+  postgraduateLevel: Employee['postgraduateLevel'];
   employeeType: EmployeeType;
   position: string;
-  work_time: string;
-  hours_per_day: number;
-  work_schedule: string;
+  cargoCode: string | null;
+  educationLevelCode: string | null;
+  categorySystem: string | null;
+  categorySchool: string | null;
+  weeklyHours: number | null;
+  dedicationHours: number | null;
+  work_time: string | null;
+  hours_per_day: number | null;
+  work_schedule: string | null;
   academicPeriodId: string | null;
   academicPeriod: AcademicPeriod | null;
   periodAssignments?: EmployeePeriodAssignment[];
   user?: SafeUser;
-  schedules?: Employee['schedules'];
-  groups?: Employee['groups'];
   activities?: Employee['activities'];
 }
 
@@ -72,21 +81,28 @@ export function toEmployeeResponse(
   return {
     userId: employee.userId,
     start_date: employee.start_date,
+    religion: employee.religion ?? null,
+    hireDateAvec: employee.hireDateAvec ?? null,
+    hireDateOfficial: employee.hireDateOfficial ?? null,
+    academicTitleCode: employee.academicTitleCode ?? null,
+    postgraduateLevel: employee.postgraduateLevel ?? null,
     employeeType: assignment?.employeeType ?? EmployeeType.DOCENTE,
     position: assignment?.position ?? '',
-    work_time: assignment?.work_time ?? '08:00:00',
-    hours_per_day: assignment?.hours_per_day ?? 8,
-    work_schedule: assignment?.work_schedule ?? '',
+    cargoCode: assignment?.cargoCode ?? null,
+    educationLevelCode: assignment?.educationLevelCode ?? null,
+    categorySystem: assignment?.categorySystem ?? null,
+    categorySchool: assignment?.categorySchool ?? null,
+    weeklyHours: assignment?.weeklyHours ?? null,
+    dedicationHours: assignment?.dedicationHours ?? null,
+    work_time: assignment?.work_time ?? null,
+    hours_per_day: assignment?.hours_per_day ?? null,
+    work_schedule: assignment?.work_schedule ?? null,
     academicPeriodId: assignment?.academicPeriodId ?? null,
     academicPeriod: assignment?.academicPeriod ?? null,
     ...(employee.periodAssignments !== undefined
       ? { periodAssignments: employee.periodAssignments }
       : {}),
     ...(employee.user !== undefined ? { user: toSafeUser(employee.user) } : {}),
-    ...(employee.schedules !== undefined
-      ? { schedules: employee.schedules }
-      : {}),
-    ...(employee.groups !== undefined ? { groups: employee.groups } : {}),
     ...(employee.activities !== undefined
       ? { activities: employee.activities }
       : {}),

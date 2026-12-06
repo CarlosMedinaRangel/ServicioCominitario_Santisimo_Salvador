@@ -18,7 +18,7 @@ export class SeedController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Base de datos poblada exitosamente (incluye períodos escolares, asignaciones DOCENTE/ADMINISTRATIVO/OBRERO, horarios, grupos y constancias).',
+    description: 'Base de datos poblada exitosamente (incluye períodos escolares, asignaciones DOCENTE/ADMINISTRATIVO/OBRERO, actividades y constancias).',
     schema: {
       type: 'object',
       example: {
@@ -26,8 +26,6 @@ export class SeedController {
         academicPeriodsCount: 2,
         usersCount: 22,
         employeesCount: 21,
-        schedulesCount: 16,
-        groupsCount: 16,
         activitiesCount: 18,
         documentsCount: 24,
       },
