@@ -148,17 +148,17 @@
 - [x] **3.0.2 — Contrato Backend → Frontend sin Duplicación de Reglas (`packRules`):**
   - [x] Exportar las reglas compiladas del usuario autenticado (`packRules(ability.rules)`) dentro del response de `/auth/login`, `/auth/me`, `/auth/me/employee` y self-update para que el backend sea la única fuente de verdad de accesos y el frontend hidrate capacidades dinámicamente
 
-#### Slice 3A: Limpieza de Prototipo, Extensiones Base de Datos y Parser Seguro
-- [ ] **3A.1 — Retiro de `Schedule`, desacople de `Group` y limpieza de jornada prototipo:**
-  - [ ] Retirar `Schedule` del flujo de empleados/períodos (controladores/DTOs/mappers/seeders); sustituir `hours_per_day` obligatorio por `weeklyHours` (`numeric(5,2)`) y `dedicationHours` (`numeric(5,2)`) decimales, dejando `work_time`, `work_schedule` y `hours_per_day` opcionales/nullable hasta validar Administrativo y Obrero
-  - [ ] Dejar **`Group`** fuera de uso (sin exposición ni obligatoriedad en flujos activos, pero sin borrar su tabla/entidad aún para re-evaluarlo al cierre de Phase 5)
-- [ ] **3A.2 — Extensión de entidades núcleo (`User`, `Employee`, `EmployeePeriodAssignment`):**
-  - [ ] `User`: agregar `sexo` (`'M' | 'F'`, nullable para transición) para inflexión de género en cargos y perfil
-  - [ ] `Employee`: agregar datos vigentes sobrescribibles `religion` (nullable), `hireDateAvec`, `hireDateOfficial`, y **solo educación completada vigente** (`academicTitleCode`, `postgraduateLevel`, que se sobrescribe automáticamente cuando AVEC refleje un nuevo título; **omitir** estudios en curso como `Carrera que esta estudiando`, `Lapso`, `Cuenta Bancaria` y `Estado Civil`)
-  - [ ] `EmployeePeriodAssignment`: agregar `cargoCode`, `educationLevelCode`, `categorySystem`, `categorySchool` vinculados al `AcademicPeriod` (histórico anual por período; el perfil actual no sobreescribe años escolares pasados)
-- [ ] **3A.3 — Endurecimiento de `excel-parser.util.ts` + tests unitarios:**
-  - [ ] Corregir `formatCedulaValue` y búsquedas por cédula (`ConstanciaService`, `ExcelUploadService`) para soportar prefijos **`V-` y `E-`** sin forzar `V` sobre `E-`, normalizando almacenamiento (`V-10744309` / formato canónico) y formateo con puntos solo en PDF
-  - [ ] Proteger `formatDateValue` ante `'00/00/0000'` devolviendo `null` en vez de `'0000-00-00'` (`Invalid Date`), y agregar helper `splitAvecFullName` usando `/\s{2,}/` para preservar apellidos compuestos (`DE`, `DEL`, `LA`)
+#### Slice 3A (Completado): Limpieza de Prototipo, Extensiones Base de Datos y Parser Seguro
+- [x] **3A.1 — Retiro de `Schedule`, desacople de `Group` y limpieza de jornada prototipo:**
+  - [x] Retirar `Schedule` del flujo de empleados/períodos (controladores/DTOs/mappers/seeders); sustituir `hours_per_day` obligatorio por `weeklyHours` (`numeric(5,2)`) y `dedicationHours` (`numeric(5,2)`) decimales, dejando `work_time`, `work_schedule` y `hours_per_day` opcionales/nullable hasta validar Administrativo y Obrero
+  - [x] Dejar **`Group`** fuera de uso (sin exposición ni obligatoriedad en flujos activos, pero sin borrar su tabla/entidad aún para re-evaluarlo al cierre de Phase 5)
+- [x] **3A.2 — Extensión de entidades núcleo (`User`, `Employee`, `EmployeePeriodAssignment`):**
+  - [x] `User`: agregar `sexo` (`'M' | 'F'`, nullable para transición) para inflexión de género en cargos y perfil
+  - [x] `Employee`: agregar datos vigentes sobrescribibles `religion` (nullable), `hireDateAvec`, `hireDateOfficial`, y **solo educación completada vigente** (`academicTitleCode`, `postgraduateLevel`, que se sobrescribe automáticamente cuando AVEC refleje un nuevo título; **omitir** estudios en curso como `Carrera que esta estudiando`, `Lapso`, `Cuenta Bancaria` y `Estado Civil`)
+  - [x] `EmployeePeriodAssignment`: agregar `cargoCode`, `educationLevelCode`, `categorySystem`, `categorySchool` vinculados al `AcademicPeriod` (histórico anual por período; el perfil actual no sobreescribe años escolares pasados)
+- [x] **3A.3 — Endurecimiento de `excel-parser.util.ts` + tests unitarios:**
+  - [x] Corregir `formatCedulaValue` y búsquedas por cédula (`ConstanciaService`, `ExcelUploadService`) para soportar prefijos **`V-` y `E-`** sin forzar `V` sobre `E-`, normalizando almacenamiento (`V-10744309` / formato canónico) y formateo con puntos solo en PDF
+  - [x] Proteger `formatDateValue` ante `'00/00/0000'` devolviendo `null` en vez de `'0000-00-00'` (`Invalid Date`), y agregar helper `splitAvecFullName` usando `/\s{2,}/` para preservar apellidos compuestos (`DE`, `DEL`, `LA`)
 
 #### Slice 3B: Diccionarios Editables AVEC (`AvecCatalog` CRUD)
 - [ ] **3B.1 — Entidad, Repositorio y Seed de `AvecCatalog`:**

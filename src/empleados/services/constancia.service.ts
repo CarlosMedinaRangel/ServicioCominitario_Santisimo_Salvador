@@ -20,6 +20,7 @@ import {
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
+import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
 
 export interface ConstanciaOptions {
   month?: string;
@@ -60,13 +61,12 @@ export class ConstanciaService {
     }
 
     if (!employee) {
-      let cedulaLimpia = id.replace(/\./g, '').toUpperCase();
-      if (!cedulaLimpia.startsWith('V')) {
-        cedulaLimpia = 'V' + cedulaLimpia;
+      const candidates = formatCedulaLookupCandidates(id);
+      let user: User | null = null;
+      for (const candidate of candidates) {
+        user = await this.userRepository.findOneBy({ cedula: candidate });
+        if (user) break;
       }
-      const user = await this.userRepository.findOneBy({
-        cedula: cedulaLimpia,
-      });
       if (user) {
         employee = await this.employeeRepository.findOne({
           where: { userId: user.id },
@@ -168,7 +168,10 @@ export class ConstanciaService {
 
     if (options?.documentId) {
       // 1. Reconstruir documento existente desde el registro criptográfico
-      const existing = await this.documentsService.findOne(options.documentId);
+      const existing = await this.documentsService.findOne(
+        options.documentId,
+        true,
+      );
       if (!existing) {
         throw new NotFoundException(
           `Documento con ID ${options.documentId} no encontrado.`,
@@ -249,8 +252,8 @@ export class ConstanciaService {
             empresa: employerCompany,
             cargo: empView.position,
             employeeType: empView.employeeType,
-            horas: empView.hours_per_day,
-            horario: empView.work_schedule,
+            horas: empView.weeklyHours ?? empView.hours_per_day ?? null,
+            horario: empView.work_schedule ?? null,
             fechaInicio: empView.start_date,
             academicPeriodId: activePeriod?.id || null,
             anoEscolar: activePeriod?.label || null,
@@ -277,8 +280,8 @@ export class ConstanciaService {
       employeeCedula: user.cedula || 'N/A',
       employeePosition: empView.position,
       employeeStartDate: empView.start_date,
-      employeeHours: empView.hours_per_day,
-      employeeWorkSchedule: empView.work_schedule,
+      employeeHours: empView.weeklyHours ?? empView.hours_per_day ?? null,
+      employeeWorkSchedule: empView.work_schedule ?? null,
       qrDataUrl,
       verificationId: docRecordId,
       issueDate: effectiveIssueDate,

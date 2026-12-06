@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
   HttpException,
@@ -40,6 +41,8 @@ export { type SafeUser, toSafeUser };
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
@@ -200,8 +203,6 @@ export class AuthService {
       relations: {
         employee: {
           periodAssignments: { academicPeriod: true },
-          schedules: true,
-          groups: true,
           activities: true,
         },
       },
@@ -244,9 +245,22 @@ export class AuthService {
 
   private handleDBErrors(error: IErrorsTypeORM): never {
     if (error.code === '23505') {
-      throw new BadRequestException(error.detail);
+      const detail = String(error.detail ?? '').toLowerCase();
+      if (detail.includes('(email)')) {
+        throw new BadRequestException(
+          'Ya existe un usuario registrado con ese correo electrónico.',
+        );
+      }
+      if (detail.includes('(cedula)')) {
+        throw new BadRequestException(
+          'Ya existe un usuario registrado con esa cédula.',
+        );
+      }
+      throw new BadRequestException(
+        'Ya existe un registro con alguno de los datos ingresados.',
+      );
     }
-    console.log(error);
+    this.logger.error('Error inesperado de base de datos en AuthService', error);
     throw new InternalServerErrorException('Check the server logs');
   }
 

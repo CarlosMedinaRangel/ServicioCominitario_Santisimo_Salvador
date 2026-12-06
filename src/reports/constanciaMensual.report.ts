@@ -61,8 +61,8 @@ interface MonthlyReportProps {
   employeeCedula: NonNullable<User['cedula']>;
   employeePosition: EmployeePeriodAssignment['position'];
   employeeStartDate: Employee['start_date'];
-  employeeHours: EmployeePeriodAssignment['hours_per_day'];
-  employeeWorkSchedule: EmployeePeriodAssignment['work_schedule'];
+  employeeHours?: number | null;
+  employeeWorkSchedule?: string | null;
   employerCompany: string;
   month: string;
   issueDate?: Date | string;
@@ -190,7 +190,25 @@ export const constanciaMensualReport = (
         margin: [0, 0, 0, 20],
       },
       {
-        text: `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, con un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`,
+        text: (() => {
+          const hasHours =
+            employeeHours !== null &&
+            employeeHours !== undefined &&
+            Number(employeeHours) > 0;
+          const hasSchedule =
+            typeof employeeWorkSchedule === 'string' &&
+            employeeWorkSchedule.trim().length > 0;
+          if (hasHours && hasSchedule) {
+            return `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, con un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
+          }
+          if (hasHours) {
+            return `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
+          }
+          if (hasSchedule) {
+            return `La jornada laboral del Sr./Sra. ${employeeName} se cumple en un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
+          }
+          return `El/La Sr./Sra. ${employeeName} cumple a cabalidad con su jornada laboral y las políticas y procedimientos establecidos por la institución.`;
+        })(),
         style: 'body',
         margin: [0, 0, 0, 20],
       },
