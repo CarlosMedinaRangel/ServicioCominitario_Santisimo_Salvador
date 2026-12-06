@@ -7,13 +7,10 @@ import {
   EmployeeType,
 } from '../entities/employee-period-assignment.entity';
 import { AcademicPeriod } from '../../academic-periods/entities/academic-period.entity';
-import { Group } from '../entities/group.entity';
-import { Schedule } from '../entities/schedule.entity';
 import { ActivityService } from '../activity-service/activity-service.service';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { createMockEmployee } from '../../../test/fixtures/employee.fixture';
-import { createMockSchedule } from '../../../test/fixtures/schedule.fixture';
 import { createValidDto } from '../../../test/fixtures/dto-factory.helper';
 import { MockType } from '../../../test/fixtures/user.fixture';
 import { createEmpleadosServiceTestModule } from '../../../test/fixtures/empleados-service.factory';
@@ -166,7 +163,7 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
       expect(result?.hours_per_day).toBe(8);
     });
 
-    it('should delete orphaned schedules when omitted from incoming schedules array', async () => {
+    it('should update 3A.2 extension fields (religion, academicTitleCode, weeklyHours, cargoCode)', async () => {
       const existingEntity = createMockEmployee({ userId: MOCK_USER_ID });
       const existingEmployee = Object.assign(
         toEmployeeResponse(existingEntity),
@@ -174,39 +171,50 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
       );
       jest.spyOn(service, 'findOne').mockResolvedValue(existingEmployee);
 
-      const oldSchedule = createMockSchedule({ id: 'old-schedule-id', nombre: 'Física', aula: 'Laboratorio' });
+      const updatedEntity = createMockEmployee({
+        userId: MOCK_USER_ID,
+        religion: 'Católica',
+        academicTitleCode: 'P',
+        weeklyHours: 36,
+        dedicationHours: 36,
+        cargoCode: 'DOC-III',
+      });
+
       (mockEntityManager.findOne as jest.Mock).mockImplementation(
-        async (entityClass: unknown) => {
+        async (entityClass: unknown, opts?: { relations?: unknown }) => {
           if (entityClass === AcademicPeriod) return activePeriodFixture;
           if (entityClass === EmployeePeriodAssignment)
             return existingEntity.periodAssignments?.[0] ?? null;
-          if (entityClass === Employee) return existingEntity;
+          if (entityClass === Employee) {
+            return opts?.relations ? updatedEntity : existingEntity;
+          }
           return null;
         },
       );
-      (mockEntityManager.find as jest.Mock).mockResolvedValueOnce([oldSchedule]);
 
-      await service.update(
+      const result = await service.update(
         MOCK_USER_ID,
         createValidDto(UpdateEmpleadoDto, {
-          schedules: [],
+          religion: 'Católica',
+          academicTitleCode: 'P',
+          weeklyHours: 36,
+          dedicationHours: 36,
+          cargoCode: 'DOC-III',
         }),
       );
 
-      expect(mockEntityManager.delete).toHaveBeenCalledWith(
-        Group,
-        expect.objectContaining({ scheduleId: expect.anything() }),
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
+        EmployeePeriodAssignment,
+        expect.objectContaining({
+          weeklyHours: 36,
+          dedicationHours: 36,
+          cargoCode: 'DOC-III',
+        }),
       );
-      expect(mockEntityManager.delete).toHaveBeenCalledWith(
-        Schedule,
-        expect.objectContaining({ id: expect.anything() }),
-      );
-      expect(mockActivityService.logMany).toHaveBeenCalledWith(
-        MOCK_USER_ID,
-        expect.arrayContaining([
-          expect.objectContaining({ tipo: 'Materia Eliminada', descripcion: 'Física' }),
-        ]),
-      );
+      expect(result?.religion).toBe('Católica');
+      expect(result?.academicTitleCode).toBe('P');
+      expect(result?.weeklyHours).toBe(36);
+      expect(result?.cargoCode).toBe('DOC-III');
     });
   });
 });

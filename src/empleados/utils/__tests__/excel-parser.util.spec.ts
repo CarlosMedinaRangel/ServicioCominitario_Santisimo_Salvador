@@ -1,8 +1,12 @@
 import {
   extractRowData,
   formatDateValue,
+  parseDateValueOrNull,
+  splitAvecFullName,
   normalizeTime,
   formatCedulaValue,
+  normalizeCedulaCanonical,
+  formatCedulaLookupCandidates,
 } from '../excel-parser.util';
 
 describe('excel-parser.util (Pure Functional Utilities)', () => {
@@ -55,9 +59,39 @@ describe('excel-parser.util (Pure Functional Utilities)', () => {
       expect(formatDateValue('43109')).toBe('2018-01-09');
     });
 
-    it('should return empty string for null or undefined', () => {
+    it('should return empty string for null, undefined, or sentinel zero dates (00/00/0000)', () => {
       expect(formatDateValue(null)).toBe('');
       expect(formatDateValue(undefined)).toBe('');
+      expect(formatDateValue('00/00/0000')).toBe('');
+      expect(formatDateValue('00-00-0000')).toBe('');
+      expect(formatDateValue('0000-00-00')).toBe('');
+      expect(formatDateValue('31/02/2020')).toBe('');
+      expect(parseDateValueOrNull('00/00/0000')).toBeNull();
+      expect(parseDateValueOrNull('15/02/2020')).toBe('2020-02-15');
+    });
+  });
+
+  describe('splitAvecFullName', () => {
+    it('should split compound surnames using multi-space separator without breaking DE/DEL/LA', () => {
+      expect(splitAvecFullName('RODRIGUEZ DE LEON  MARIA ELENA')).toEqual({
+        lastNames: 'RODRIGUEZ DE LEON',
+        firstNames: 'MARIA ELENA',
+        fullName: 'MARIA ELENA RODRIGUEZ DE LEON',
+      });
+      expect(splitAvecFullName('DEL VALLE   CARLOS ALBERTO')).toEqual({
+        lastNames: 'DEL VALLE',
+        firstNames: 'CARLOS ALBERTO',
+        fullName: 'CARLOS ALBERTO DEL VALLE',
+      });
+    });
+
+    it('should gracefully normalize single-spaced names when multi-space delimiter is absent', () => {
+      expect(splitAvecFullName('Elena   Rodríguez').fullName).toBe('Rodríguez Elena');
+      expect(splitAvecFullName('Juan Pérez')).toEqual({
+        lastNames: '',
+        firstNames: 'Juan Pérez',
+        fullName: 'Juan Pérez',
+      });
     });
   });
 
@@ -82,9 +116,15 @@ describe('excel-parser.util (Pure Functional Utilities)', () => {
       expect(formatCedulaValue('v12345678')).toBe('V12345678');
     });
 
-    it('should remove periods from formatted cedula (e.g. V-12.345.678 -> V-12345678)', () => {
-      expect(formatCedulaValue('V-12.345.678')).toBe('V-12345678');
-      expect(formatCedulaValue('12.345.678')).toBe('V12345678');
+    it('should preserve E- and V- prefixes without forcing V over E-', () => {
+      expect(formatCedulaValue('E-81.911.476')).toBe('E-81911476');
+      expect(formatCedulaValue('e81911476')).toBe('E81911476');
+      expect(normalizeCedulaCanonical('E-81.911.476')).toBe('E-81911476');
+      expect(normalizeCedulaCanonical('10.744.309')).toBe('V-10744309');
+      expect(formatCedulaLookupCandidates('E-81.911.476')).toEqual([
+        'E81911476',
+        'E-81911476',
+      ]);
     });
   });
 });

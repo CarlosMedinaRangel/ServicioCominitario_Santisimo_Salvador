@@ -60,6 +60,9 @@ export class User {
   @Column({ type: 'int', default: 1, select: false })
   tokenVersion!: number;
 
+  @Column({ type: 'varchar', length: 1, nullable: true })
+  sexo?: 'M' | 'F' | null;
+
   @ApiHideProperty()
   @OneToOne(() => Employee, (employee) => employee.user)
   employee?: Relation<Employee>;
@@ -69,7 +72,9 @@ export class User {
     this.email = this.email.toLowerCase().trim();
     if (this.cedula) {
       this.cedula = this.cedula.replace(/\./g, '').toUpperCase();
-      if (!this.cedula.startsWith('V')) this.cedula = 'V' + this.cedula;
+      if (!this.cedula.startsWith('V') && !this.cedula.startsWith('E')) {
+        this.cedula = 'V' + this.cedula;
+      }
     }
   }
 

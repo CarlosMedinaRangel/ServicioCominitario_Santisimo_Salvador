@@ -1,17 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsArray,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Min,
-  ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
-import { ScheduleWithGroupsDto } from './schedule-with-groups.dto';
 
 export class CreateEmpleadoDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
@@ -45,24 +42,76 @@ export class CreateEmpleadoDto {
   @IsString()
   start_date!: string;
 
-  @ApiProperty({ example: '08:00' })
+  @ApiPropertyOptional({ example: 'Católica' })
+  @IsOptional()
   @IsString()
-  work_time!: string;
+  religion?: string;
 
-  @ApiProperty({ example: 8 })
+  @ApiPropertyOptional({ example: '2020-09-01' })
+  @IsOptional()
+  @IsString()
+  hireDateAvec?: string;
+
+  @ApiPropertyOptional({ example: '2018-09-01' })
+  @IsOptional()
+  @IsString()
+  hireDateOfficial?: string;
+
+  @ApiPropertyOptional({ example: 'LEM' })
+  @IsOptional()
+  @IsString()
+  academicTitleCode?: string;
+
+  @ApiPropertyOptional({ example: 'Especialización' })
+  @IsOptional()
+  @IsString()
+  postgraduateLevel?: string;
+
+  @ApiPropertyOptional({ example: 'DA' })
+  @IsOptional()
+  @IsString()
+  cargoCode?: string;
+
+  @ApiPropertyOptional({ example: 'EIP' })
+  @IsOptional()
+  @IsString()
+  educationLevelCode?: string;
+
+  @ApiPropertyOptional({ example: 'D-IV' })
+  @IsOptional()
+  @IsString()
+  categorySystem?: string;
+
+  @ApiPropertyOptional({ example: 'D-IV' })
+  @IsOptional()
+  @IsString()
+  categorySchool?: string;
+
+  @ApiPropertyOptional({ example: 36.5 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  weeklyHours?: number;
+
+  @ApiPropertyOptional({ example: 36.5 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  dedicationHours?: number;
+
+  @ApiPropertyOptional({ example: '08:00' })
+  @IsOptional()
+  @IsString()
+  work_time?: string;
+
+  @ApiPropertyOptional({ example: 8 })
+  @IsOptional()
   @IsInt()
   @Min(1)
-  hours_per_day!: number;
+  hours_per_day?: number;
 
-  @ApiProperty({ example: 'Lunes a Viernes, 8am - 4pm' })
-  @IsString()
-  work_schedule!: string;
-
-  // Cada schedule lleva sus propios grupos adentro
-  @ApiProperty({ type: [ScheduleWithGroupsDto], required: false })
+  @ApiPropertyOptional({ example: 'Lunes a Viernes, 8am - 4pm' })
   @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ScheduleWithGroupsDto)
-  schedules?: ScheduleWithGroupsDto[];
+  @IsString()
+  work_schedule?: string;
 }

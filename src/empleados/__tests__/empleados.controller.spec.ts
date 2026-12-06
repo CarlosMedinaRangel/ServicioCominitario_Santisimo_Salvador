@@ -23,8 +23,6 @@ describe('EmpleadosController', () => {
       getCounts: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
-      findSchedules: jest.fn(),
-      findGroups: jest.fn(),
       findActivities: jest.fn(),
       update: jest.fn(),
       toggleStatus: jest.fn(),
@@ -214,26 +212,8 @@ describe('EmpleadosController', () => {
     });
   });
 
-  describe('schedules, groups & activities sub-routes', () => {
+  describe('activities sub-route', () => {
     const selfUser = createMockUser({ id: 'emp-1', roles: [ValidRoles.user] });
-
-    it('should call findSchedules', async () => {
-      (mockEmpleadosService.findSchedules as jest.Mock).mockResolvedValue([]);
-      await controller.findSchedules('emp-1', selfUser);
-      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith(
-        'emp-1',
-        undefined,
-      );
-    });
-
-    it('should call findGroups', async () => {
-      (mockEmpleadosService.findGroups as jest.Mock).mockResolvedValue([]);
-      await controller.findGroups('emp-1', selfUser);
-      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith(
-        'emp-1',
-        undefined,
-      );
-    });
 
     it('should call findActivities', async () => {
       (mockEmpleadosService.findActivities as jest.Mock).mockResolvedValue([]);

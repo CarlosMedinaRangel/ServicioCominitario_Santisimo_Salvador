@@ -62,8 +62,6 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
       updateByUserId: jest.fn(),
       toggleStatus: jest.fn(),
       remove: jest.fn(),
-      findSchedules: jest.fn(),
-      findGroups: jest.fn(),
       findActivities: jest.fn(),
     };
 
@@ -312,17 +310,11 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
         .expect(403);
 
       await request(app.getHttpServer())
-        .get(`/empleados/${otherId}/schedules`)
-        .set('Authorization', 'Bearer user-token')
-        .expect(403);
-
-      await request(app.getHttpServer())
         .get(`/empleados/Constancia-Empleado/${otherId}`)
         .set('Authorization', 'Bearer user-token')
         .expect(403);
 
       expect(mockEmpleadosService.findOne).not.toHaveBeenCalled();
-      expect(mockEmpleadosService.findSchedules).not.toHaveBeenCalled();
     });
   });
 
@@ -427,37 +419,9 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
   });
 
   // ════════════════════════════════════════════════════════════════════════════════
-  // 7. Sub-routes: Schedules, Groups, Activities
+  // 7. Sub-route: Activities
   // ════════════════════════════════════════════════════════════════════════════════
-  describe('Sub-routes: schedules, groups, activities', () => {
-    it('GET /empleados/:id/schedules should return 200 OK', async () => {
-      (mockEmpleadosService.findSchedules as jest.Mock).mockResolvedValue([]);
-
-      await request(app.getHttpServer())
-        .get(`/empleados/${mockEmployee.userId}/schedules`)
-        .set('Authorization', 'Bearer user-token')
-        .expect(200);
-
-      expect(mockEmpleadosService.findSchedules).toHaveBeenCalledWith(
-        mockEmployee.userId,
-        undefined,
-      );
-    });
-
-    it('GET /empleados/:id/groups should return 200 OK', async () => {
-      (mockEmpleadosService.findGroups as jest.Mock).mockResolvedValue([]);
-
-      await request(app.getHttpServer())
-        .get(`/empleados/${mockEmployee.userId}/groups`)
-        .set('Authorization', 'Bearer user-token')
-        .expect(200);
-
-      expect(mockEmpleadosService.findGroups).toHaveBeenCalledWith(
-        mockEmployee.userId,
-        undefined,
-      );
-    });
-
+  describe('Sub-route: activities', () => {
     it('GET /empleados/:id/activities should return 200 OK', async () => {
       (mockEmpleadosService.findActivities as jest.Mock).mockResolvedValue([]);
 

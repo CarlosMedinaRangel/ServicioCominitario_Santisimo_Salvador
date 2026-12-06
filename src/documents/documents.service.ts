@@ -263,9 +263,33 @@ export class DocumentsService {
 
   /**
    * Finds a single document verification by UUID.
+   * Only includes hidden `verificationCode` when explicitly requested by authorized re-issuance flows.
    */
-  async findOne(id: string): Promise<DocumentVerification | null> {
-    return this.docVerificationRepo.findOne({ where: { id } });
+  async findOne(
+    id: string,
+    includeVerificationCode = false,
+  ): Promise<DocumentVerification | null> {
+    if (!includeVerificationCode) {
+      return this.docVerificationRepo.findOne({ where: { id } });
+    }
+    return this.docVerificationRepo.findOne({
+      where: { id },
+      select: {
+        id: true,
+        documentType: true,
+        recipientType: true,
+        recipientId: true,
+        recipientIdentifier: true,
+        recipientName: true,
+        issuedByUserId: true,
+        issuedByName: true,
+        status: true,
+        metadata: true,
+        verificationCode: true,
+        issuedAt: true,
+        updatedAt: true,
+      },
+    });
   }
 
   /**

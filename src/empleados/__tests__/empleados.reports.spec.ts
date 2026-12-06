@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ConstanciaService } from '../services/constancia.service';
 import { Employee } from '../entities/employee.entity';
+import { User } from '../../auth/entities/auth.entity';
 import { PrinterService } from '../../printer/printer.service';
 import { DocumentsService } from '../../documents/documents.service';
 import { CryptoService } from '../../crypto/crypto.service';
@@ -15,6 +16,7 @@ import { createEmpleadosServiceTestModule } from '../../../test/fixtures/emplead
 describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)', () => {
   let service: ConstanciaService;
   let mockEmployeeRepo: MockType<Repository<Employee>>;
+  let mockUserRepo: MockType<Repository<User>>;
   let mockPrinterService: MockType<PrinterService>;
   let mockDocumentsService: MockType<DocumentsService>;
   let mockActivityService: MockType<ActivityService>;
@@ -70,6 +72,7 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
       activityService: mockActivityService,
     });
     service = module.constanciaService;
+    mockUserRepo = module.mocks.userRepo;
   });
 
   it('should issue cryptographic seal with DocumentsService, generate PDF and log activity', async () => {
@@ -293,5 +296,67 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
         month: '2026-11',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should find employee when queried by E- prefixed foreign cedula without forcing V', async () => {
+    const foreignUser = createMockUser({
+      id: MOCK_UUID,
+      cedula: 'E-81234567',
+      fullName: 'Ana Foreign',
+    });
+    const foreignEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente de Inglés',
+      user: foreignUser,
+    });
+
+    (mockUserRepo.findOneBy as jest.Mock).mockResolvedValueOnce(foreignUser);
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValueOnce(foreignEmployee);
+
+    const pdf = await service.ConstanciaEmpleadoByID('e-81234567');
+
+    expect(pdf).toEqual(Buffer.from('MOCK_PDF_BUFFER'));
+    expect(mockUserRepo.findOneBy).toHaveBeenCalledWith({
+      cedula: 'E81234567',
+    });
+    expect(mockUserRepo.findOneBy).not.toHaveBeenCalledWith({
+      cedula: 'V81234567',
+    });
+    expect(mockEmployeeRepo.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: MOCK_UUID },
+      }),
+    );
+  });
+
+  it('should never render "null" text in constancia PDF when hours and work_schedule are null', async () => {
+    const employeeWithoutHours = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente',
+      hours_per_day: null,
+      weeklyHours: null,
+      work_schedule: null,
+      user: createMockUser({
+        id: MOCK_UUID,
+        cedula: 'E-647547',
+        fullName: 'Employee2-Edit',
+      }),
+    });
+
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValueOnce(
+      employeeWithoutHours,
+    );
+
+    await service.ConstanciaEmpleadoByID(MOCK_UUID);
+
+    expect(mockPrinterService.createPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.arrayContaining([
+          expect.objectContaining({
+            text: expect.not.stringContaining('null'),
+          }),
+        ]),
+      }),
+    );
   });
 });

@@ -48,6 +48,10 @@ import { RolePdfThrottleGuard } from 'src/common/guards/user-throttler.guard';
 import 'multer';
 import { GetUser } from 'src/auth/Decorators/get-user.decorator';
 import { User } from 'src/auth/entities/auth.entity';
+import {
+  formatCedulaLookupCandidates,
+  normalizeCedulaCanonical,
+} from './utils/excel-parser.util';
 import { DocumentType } from 'src/documents/entities/document-verification.entity';
 
 @ApiTags('empleados')
@@ -62,12 +66,16 @@ export class EmpleadosController {
 
   private assertSelfOrAdmin(targetId: string, user: User): void {
     const ability = this.caslAbilityFactory.createForUser(user);
-    const normalizeCedula = (val?: string | null) =>
-      (val ?? '').replace(/[.\-\s]/g, '').replace(/^V/i, '').toUpperCase();
-    const userCedulaNorm = normalizeCedula(user.cedula);
-    const targetNorm = normalizeCedula(targetId);
+    const userCedulaNorm = user.cedula
+      ? normalizeCedulaCanonical(user.cedula)
+      : '';
+    const candidates = formatCedulaLookupCandidates(targetId);
     const resolvedTargetUserId =
-      targetId === user.id || (Boolean(userCedulaNorm) && targetNorm === userCedulaNorm)
+      targetId === user.id ||
+      (Boolean(userCedulaNorm) &&
+        candidates.some(
+          (c) => normalizeCedulaCanonical(c) === userCedulaNorm,
+        ))
         ? user.id
         : targetId;
 
@@ -312,50 +320,6 @@ export class EmpleadosController {
   ) {
     this.assertSelfOrAdmin(id, user);
     return this.empleadosService.findOne(id, academicPeriodId);
-  }
-
-  @Get(':id/schedules')
-  @Authorize((ability) => ability.can('read', 'Employee'))
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Obtener horarios de un empleado' })
-  @ApiQuery({
-    name: 'academicPeriodId',
-    required: false,
-    description: 'UUID opcional del período académico (default: activo)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Horarios del empleado.',
-  })
-  findSchedules(
-    @Param('id') id: string,
-    @GetUser() user: User,
-    @Query('academicPeriodId') academicPeriodId?: string,
-  ) {
-    this.assertSelfOrAdmin(id, user);
-    return this.empleadosService.findSchedules(id, academicPeriodId);
-  }
-
-  @Get(':id/groups')
-  @Authorize((ability) => ability.can('read', 'Employee'))
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Obtener grupos de un empleado' })
-  @ApiQuery({
-    name: 'academicPeriodId',
-    required: false,
-    description: 'UUID opcional del período académico (default: activo)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Grupos del empleado.',
-  })
-  findGroups(
-    @Param('id') id: string,
-    @GetUser() user: User,
-    @Query('academicPeriodId') academicPeriodId?: string,
-  ) {
-    this.assertSelfOrAdmin(id, user);
-    return this.empleadosService.findGroups(id, academicPeriodId);
   }
 
   @Get(':id/activities')

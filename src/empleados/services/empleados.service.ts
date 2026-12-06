@@ -9,11 +9,9 @@ import {
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, Brackets, IsNull } from 'typeorm';
+import { Repository, DataSource, Brackets } from 'typeorm';
 import { Employee } from '../entities/employee.entity';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
-import { Schedule } from '../entities/schedule.entity';
-import { Group } from '../entities/group.entity';
 import { Activity } from '../entities/activity.entity';
 import { User } from 'src/auth/entities/auth.entity';
 import {
@@ -25,6 +23,7 @@ import { CryptoService } from 'src/crypto/crypto.service';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
 import { EmployeeUpsertService } from './employee-upsert.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
+import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
 import {
   ActivityService,
   LogActivityInput,
@@ -37,10 +36,6 @@ export class EmpleadosService {
   constructor(
     @InjectRepository(Employee)
     private readonly employeeRepository: Repository<Employee>,
-    @InjectRepository(Schedule)
-    private readonly scheduleRepository: Repository<Schedule>,
-    @InjectRepository(Group)
-    private readonly groupRepository: Repository<Group>,
     @InjectRepository(Activity)
     private readonly activityRepository: Repository<Activity>,
     @InjectRepository(User)
@@ -70,14 +65,6 @@ export class EmpleadosService {
     }
 
     const targetType = createEmpleadoDto.employeeType ?? EmployeeType.DOCENTE;
-    if (
-      targetType !== EmployeeType.DOCENTE &&
-      createEmpleadoDto.schedules?.length
-    ) {
-      throw new BadRequestException(
-        'Solo el personal DOCENTE puede tener materias y horarios asignados.',
-      );
-    }
 
     return await this.dataSource.transaction(async (manager) => {
       const { employee, academicPeriod } =
@@ -85,50 +72,29 @@ export class EmpleadosService {
           userId: user.id,
           academicPeriodId: createEmpleadoDto.academicPeriodId,
           start_date: createEmpleadoDto.start_date,
+          religion: createEmpleadoDto.religion,
+          hireDateAvec: createEmpleadoDto.hireDateAvec,
+          hireDateOfficial: createEmpleadoDto.hireDateOfficial,
+          academicTitleCode: createEmpleadoDto.academicTitleCode,
+          postgraduateLevel: createEmpleadoDto.postgraduateLevel,
           employeeType: targetType,
           position: createEmpleadoDto.position,
+          cargoCode: createEmpleadoDto.cargoCode,
+          educationLevelCode: createEmpleadoDto.educationLevelCode,
+          categorySystem: createEmpleadoDto.categorySystem,
+          categorySchool: createEmpleadoDto.categorySchool,
+          weeklyHours: createEmpleadoDto.weeklyHours,
+          dedicationHours: createEmpleadoDto.dedicationHours,
           work_time: createEmpleadoDto.work_time,
           hours_per_day: createEmpleadoDto.hours_per_day,
           work_schedule: createEmpleadoDto.work_schedule,
         });
-
-      if (
-        targetType === EmployeeType.DOCENTE &&
-        createEmpleadoDto.schedules?.length
-      ) {
-        for (const scheduleDto of createEmpleadoDto.schedules) {
-          const { groups, ...scheduleData } = scheduleDto;
-
-          const schedule = manager.create(Schedule, {
-            ...scheduleData,
-            employeeId: employee.userId,
-            academicPeriodId: academicPeriod.id,
-          });
-          await manager.save(schedule);
-
-          if (groups?.length) {
-            const newGroups = manager.create(
-              Group,
-              groups.map((g) => ({
-                ...g,
-                employeeId: employee.userId,
-                scheduleId: schedule.id,
-                academicPeriodId: academicPeriod.id,
-              })),
-            );
-            await manager.save(newGroups);
-          }
-        }
-      }
 
       const fullEmployee = await manager.findOne(Employee, {
         where: { userId: employee.userId },
         relations: {
           user: true,
           periodAssignments: { academicPeriod: true },
-          schedules: {
-            groups: true,
-          },
         },
       });
 
@@ -252,31 +218,24 @@ export class EmpleadosService {
         relations: {
           user: true,
           periodAssignments: { academicPeriod: true },
-          schedules: {
-            groups: true,
-          },
         },
       });
     }
 
     // Try cedula lookup
     if (!employee) {
-      let cedulaLimpia = id.replace(/\./g, '').toUpperCase();
-      if (!cedulaLimpia.startsWith('V')) {
-        cedulaLimpia = 'V' + cedulaLimpia;
+      const candidates = formatCedulaLookupCandidates(id);
+      let user: User | null = null;
+      for (const candidate of candidates) {
+        user = await this.userRepository.findOneBy({ cedula: candidate });
+        if (user) break;
       }
-      const user = await this.userRepository.findOneBy({
-        cedula: cedulaLimpia,
-      });
       if (user) {
         employee = await this.employeeRepository.findOne({
           where: { userId: user.id },
           relations: {
             user: true,
             periodAssignments: { academicPeriod: true },
-            schedules: {
-              groups: true,
-            },
           },
         });
       }
@@ -287,12 +246,6 @@ export class EmpleadosService {
     }
 
     const view = toEmployeeResponse(employee, academicPeriodId);
-    const targetPeriodId = academicPeriodId ?? view.academicPeriodId ?? undefined;
-    if (targetPeriodId && view.schedules) {
-      view.schedules = view.schedules.filter(
-        (s) => !s.academicPeriodId || s.academicPeriodId === targetPeriodId,
-      );
-    }
 
     const digitalIdToken = this.cryptoService.encryptPayload(
       {
@@ -312,37 +265,6 @@ export class EmpleadosService {
     };
   }
 
-  async findSchedules(employeeId: string, academicPeriodId?: string) {
-    const targetPeriodId =
-      academicPeriodId ??
-      (await this.academicPeriodsService.findActiveOptional())?.id;
-
-    return this.scheduleRepository.find({
-      where: targetPeriodId
-        ? [
-            { employeeId, academicPeriodId: targetPeriodId },
-            { employeeId, academicPeriodId: IsNull() },
-          ]
-        : { employeeId },
-      order: { dias: 'ASC', horaInicio: 'ASC' },
-    });
-  }
-
-  async findGroups(employeeId: string, academicPeriodId?: string) {
-    const targetPeriodId =
-      academicPeriodId ??
-      (await this.academicPeriodsService.findActiveOptional())?.id;
-
-    return this.groupRepository.find({
-      where: targetPeriodId
-        ? [
-            { employeeId, academicPeriodId: targetPeriodId },
-            { employeeId, academicPeriodId: IsNull() },
-          ]
-        : { employeeId },
-    });
-  }
-
   async findActivities(employeeId: string) {
     return this.activityRepository.find({
       where: { employeeId },
@@ -352,17 +274,6 @@ export class EmpleadosService {
 
   async update(id: string, updateEmpleadoDto: UpdateEmpleadoDto) {
     const employee = await this.findOne(id, updateEmpleadoDto.academicPeriodId);
-    const targetType =
-      updateEmpleadoDto.employeeType ?? employee.employeeType;
-
-    if (
-      targetType !== EmployeeType.DOCENTE &&
-      updateEmpleadoDto.schedules?.length
-    ) {
-      throw new BadRequestException(
-        'Solo el personal DOCENTE puede tener materias y horarios asignados.',
-      );
-    }
 
     const activities: LogActivityInput[] = [];
 
@@ -372,8 +283,19 @@ export class EmpleadosService {
           userId: employee.userId,
           academicPeriodId: updateEmpleadoDto.academicPeriodId,
           start_date: updateEmpleadoDto.start_date,
+          religion: updateEmpleadoDto.religion,
+          hireDateAvec: updateEmpleadoDto.hireDateAvec,
+          hireDateOfficial: updateEmpleadoDto.hireDateOfficial,
+          academicTitleCode: updateEmpleadoDto.academicTitleCode,
+          postgraduateLevel: updateEmpleadoDto.postgraduateLevel,
           employeeType: updateEmpleadoDto.employeeType,
           position: updateEmpleadoDto.position,
+          cargoCode: updateEmpleadoDto.cargoCode,
+          educationLevelCode: updateEmpleadoDto.educationLevelCode,
+          categorySystem: updateEmpleadoDto.categorySystem,
+          categorySchool: updateEmpleadoDto.categorySchool,
+          weeklyHours: updateEmpleadoDto.weeklyHours,
+          dedicationHours: updateEmpleadoDto.dedicationHours,
           work_time: updateEmpleadoDto.work_time,
           hours_per_day: updateEmpleadoDto.hours_per_day,
           work_schedule: updateEmpleadoDto.work_schedule,
@@ -402,149 +324,14 @@ export class EmpleadosService {
       }
 
       if (
-        updateEmpleadoDto.work_schedule &&
-        updateEmpleadoDto.work_schedule !== employee.work_schedule
+        updateEmpleadoDto.weeklyHours !== undefined &&
+        updateEmpleadoDto.weeklyHours !== employee.weeklyHours
       ) {
         activities.push({
           tipo: 'Actualización Laboral',
-          descripcion: 'Horario laboral actualizado',
-          detalle: `Nuevo horario: ${updateEmpleadoDto.work_schedule}`,
+          descripcion: 'Horas semanales actualizadas',
+          detalle: `Carga horaria cambiada a ${updateEmpleadoDto.weeklyHours}h/sem`,
         });
-      }
-
-      if (
-        updateEmpleadoDto.hours_per_day !== undefined &&
-        updateEmpleadoDto.hours_per_day !== employee.hours_per_day
-      ) {
-        activities.push({
-          tipo: 'Actualización Laboral',
-          descripcion: 'Horas por día actualizadas',
-          detalle: `Horas cambiadas a ${updateEmpleadoDto.hours_per_day}h/día`,
-        });
-      }
-
-      if (updateEmpleadoDto.schedules !== undefined) {
-        const periodSchedules = await manager.find(Schedule, {
-          where: { employeeId: employee.userId },
-        });
-        const existingSchedules = periodSchedules.filter(
-          (s) => !s.academicPeriodId || s.academicPeriodId === academicPeriod.id,
-        );
-
-        const incomingIds = updateEmpleadoDto.schedules
-          .filter((s) => s.id)
-          .map((s) => s.id!);
-
-        const toDelete = existingSchedules.filter(
-          (s) => !incomingIds.includes(s.id),
-        );
-
-        if (toDelete.length) {
-          const scheduleIds = toDelete.map((s) => s.id);
-
-          for (const s of toDelete) {
-            activities.push({
-              tipo: 'Materia Eliminada',
-              descripcion: s.nombre,
-              detalle: `Aula: ${s.aula}`,
-            });
-          }
-          await manager.delete(Group, { scheduleId: In(scheduleIds) });
-          await manager.delete(Schedule, { id: In(scheduleIds) });
-        }
-
-        for (const scheduleDto of updateEmpleadoDto.schedules) {
-          const { groups, id: scheduleId, ...scheduleData } = scheduleDto;
-
-          let schedule: Schedule;
-
-          if (scheduleId) {
-            await manager.update(
-              Schedule,
-              { id: scheduleId },
-              {
-                ...scheduleData,
-                employeeId: employee.userId,
-                academicPeriodId: academicPeriod.id,
-              },
-            );
-            schedule = (await manager.findOne(Schedule, {
-              where: { id: scheduleId },
-            }))!;
-          } else {
-            schedule = manager.create(Schedule, {
-              ...scheduleData,
-              employeeId: employee.userId,
-              academicPeriodId: academicPeriod.id,
-            });
-            activities.push({
-              tipo: 'Nueva Materia',
-              descripcion: scheduleDto?.nombre ?? '',
-              detalle: `Aula: ${scheduleDto.aula}`,
-              destacada: true,
-            });
-            await manager.save(schedule);
-          }
-
-          if (groups !== undefined) {
-            const existingGroups = await manager.find(Group, {
-              where: { scheduleId: schedule.id },
-            });
-
-            const incomingGroupIds = groups
-              .filter((g) => g.id)
-              .map((g) => g.id!);
-
-            const groupsToDelete = existingGroups.filter(
-              (g) => !incomingGroupIds.includes(g.id),
-            );
-
-            // ← aquí va, usando groupsToDelete (no toDelete)
-            if (groupsToDelete.length) {
-              for (const g of groupsToDelete) {
-                activities.push({
-                  tipo: 'Grupo Eliminado',
-                  descripcion: g.nombre,
-                  detalle: `${g.cantidadEstudiantes} estudiantes`,
-                });
-              }
-              await manager.delete(Group, {
-                id: In(groupsToDelete.map((g) => g.id)),
-              });
-            }
-
-            for (const groupDto of groups) {
-              const { id: groupId, ...groupData } = groupDto;
-
-              if (groupId) {
-                await manager.update(
-                  Group,
-                  { id: groupId },
-                  {
-                    ...groupData,
-                    employeeId: employee.userId,
-                    scheduleId: schedule.id,
-                    academicPeriodId: academicPeriod.id,
-                  },
-                );
-              } else {
-                const newGroup = manager.create(Group, {
-                  ...groupData,
-                  employeeId: employee.userId,
-                  scheduleId: schedule.id,
-                  academicPeriodId: academicPeriod.id,
-                });
-                activities.push({
-                  tipo: 'Nuevo Grupo',
-                  descripcion: groupDto.nombre ?? '',
-                  detalle: `${groupDto.cantidadEstudiantes} estudiantes`,
-                  destacada: false,
-                });
-                await manager.save(newGroup);
-              }
-            }
-          }
-        }
       }
 
       const fullEmployee = await manager.findOne(Employee, {
@@ -552,7 +339,6 @@ export class EmpleadosService {
         relations: {
           user: true,
           periodAssignments: { academicPeriod: true },
-          schedules: { groups: true },
         },
       });
 
@@ -568,7 +354,6 @@ export class EmpleadosService {
   async updateByUserId(userId: string, dto: UpdateEmpleadoDto) {
     const employee = await this.employeeRepository.findOne({
       where: { userId },
-      relations: { schedules: true, groups: true },
     });
 
     if (!employee) {

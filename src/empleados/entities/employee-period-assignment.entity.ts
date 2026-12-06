@@ -13,6 +13,12 @@ import type { Relation } from 'typeorm';
 import { AcademicPeriod } from '../../academic-periods/entities/academic-period.entity';
 import { Employee } from './employee.entity';
 
+const decimalTransformer = {
+  to: (value?: number | null) => value ?? null,
+  from: (value?: string | number | null) =>
+    value === null || value === undefined ? null : Number(value),
+};
+
 export enum EmployeeType {
   DOCENTE = 'DOCENTE',
   ADMINISTRATIVO = 'ADMINISTRATIVO',
@@ -52,14 +58,44 @@ export class EmployeePeriodAssignment {
   @Column('varchar', { length: 100 })
   position!: string;
 
-  @Column('time')
-  work_time!: string;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  cargoCode?: string | null;
 
-  @Column('int')
-  hours_per_day!: number;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  educationLevelCode?: string | null;
 
-  @Column('varchar', { length: 100 })
-  work_schedule!: string;
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  categorySystem?: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  categorySchool?: string | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  weeklyHours?: number | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  dedicationHours?: number | null;
+
+  @Column('time', { nullable: true })
+  work_time?: string | null;
+
+  @Column('int', { nullable: true })
+  hours_per_day?: number | null;
+
+  @Column('varchar', { length: 100, nullable: true })
+  work_schedule?: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;
