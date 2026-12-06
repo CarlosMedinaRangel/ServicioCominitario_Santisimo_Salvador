@@ -28,6 +28,21 @@ export class Employee {
   @Column('date')
   start_date!: Date;
 
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  religion?: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  hireDateAvec?: Date | null;
+
+  @Column({ type: 'date', nullable: true })
+  hireDateOfficial?: Date | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  academicTitleCode?: string | null;
+
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  postgraduateLevel?: string | null;
+
   @OneToMany(
     () => EmployeePeriodAssignment,
     (assignment) => assignment.employee,

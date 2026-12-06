@@ -61,19 +61,21 @@ export function formatDateValue(value: unknown): string {
     // Formato DD/MM/YYYY o D/M/YYYY o DD-MM-YYYY
     const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (dmyMatch) {
-      const day = dmyMatch[1].padStart(2, '0');
-      const month = dmyMatch[2].padStart(2, '0');
-      const year = dmyMatch[3];
-      return `${year}-${month}-${day}`;
+      const dayNum = Number(dmyMatch[1]);
+      const monthNum = Number(dmyMatch[2]);
+      const yearNum = Number(dmyMatch[3]);
+      if (!isValidCalendarDate(yearNum, monthNum, dayNum)) return '';
+      return `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     }
 
     // Formato ISO YYYY-MM-DD o YYYY/MM/DD
     const ymdMatch = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
     if (ymdMatch) {
-      const year = ymdMatch[1];
-      const month = ymdMatch[2].padStart(2, '0');
-      const day = ymdMatch[3].padStart(2, '0');
-      return `${year}-${month}-${day}`;
+      const yearNum = Number(ymdMatch[1]);
+      const monthNum = Number(ymdMatch[2]);
+      const dayNum = Number(ymdMatch[3]);
+      if (!isValidCalendarDate(yearNum, monthNum, dayNum)) return '';
+      return `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     }
 
     const parsed = new Date(trimmed);
@@ -81,6 +83,55 @@ export function formatDateValue(value: unknown): string {
     return '';
   }
   return '';
+}
+
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
+
+/**
+ * Convierte fechas crudas de Excel devolviendo `null` ante valores vacíos o `'00/00/0000'`.
+ */
+export function parseDateValueOrNull(value: unknown): string | null {
+  const formatted = formatDateValue(value);
+  return formatted || null;
+}
+
+/**
+ * Separa nombres AVEC (`APELLIDOS  NOMBRES`) preservando apellidos compuestos (`DE`, `DEL`, `LA`).
+ */
+export function splitAvecFullName(rawName: string): {
+  lastNames: string;
+  firstNames: string;
+  fullName: string;
+} {
+  const cleaned = String(rawName ?? '').trim();
+  if (!cleaned) return { lastNames: '', firstNames: '', fullName: '' };
+
+  const blocks = cleaned.split(/\s{2,}/).filter(Boolean);
+  if (blocks.length >= 2) {
+    const lastNames = blocks[0].trim();
+    const firstNames = blocks.slice(1).join(' ').trim();
+    return {
+      lastNames,
+      firstNames,
+      fullName: `${firstNames} ${lastNames}`.replace(/\s+/g, ' ').trim(),
+    };
+  }
+
+  return {
+    lastNames: '',
+    firstNames: cleaned,
+    fullName: cleaned.replace(/\s+/g, ' '),
+  };
 }
 
 /**
@@ -93,12 +144,34 @@ export function normalizeTime(value: string): string {
 }
 
 /**
- * Estandariza la cédula venezolana asegurando el prefijo V y eliminando puntos
+ * Estandariza la cédula venezolana o extranjera (V / E) sin forzar V sobre E, eliminando puntos.
  */
 export function formatCedulaValue(value: string): string {
   let cleaned = String(value).replace(/\./g, '').trim().toUpperCase();
-  if (!cleaned.startsWith('V') && cleaned.length > 0) {
+  if (!cleaned) return '';
+  if (!cleaned.startsWith('V') && !cleaned.startsWith('E')) {
     cleaned = 'V' + cleaned;
   }
   return cleaned;
+}
+
+/**
+ * Normaliza la cédula preservando prefijo V/E con guion canónico (ej. `E-81911476` o `V-10744309`).
+ */
+export function normalizeCedulaCanonical(value: string): string {
+  const cleaned = formatCedulaValue(value);
+  if (!cleaned) return '';
+  const prefix = cleaned.startsWith('E') ? 'E' : 'V';
+  const digits = cleaned.replace(/\D/g, '');
+  return digits ? `${prefix}-${digits}` : cleaned;
+}
+
+/**
+ * Retorna variantes posibles de cédula (sin guion y con guion) para búsquedas tolerantes en BD.
+ */
+export function formatCedulaLookupCandidates(value: string): string[] {
+  const canonical = normalizeCedulaCanonical(value);
+  if (!canonical) return [];
+  const compact = canonical.replace(/-/g, '');
+  return Array.from(new Set([compact, canonical]));
 }

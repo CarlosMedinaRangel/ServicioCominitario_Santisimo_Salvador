@@ -1,6 +1,7 @@
 import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -58,6 +59,15 @@ export class CreateUserDto {
   @IsString()
   @MinLength(1)
   telefono?: string;
+
+  @ApiPropertyOptional({
+    enum: ['M', 'F'],
+    description: 'Sexo biológico / gramatical para inflexión de cargos',
+  })
+  @IsOptional()
+  @IsIn(['M', 'F'], { message: 'sexo debe ser M o F' })
+  sexo?: 'M' | 'F';
+
   @IsOptional()
   @IsString()
   imagen?: string;

@@ -11,6 +11,7 @@ export interface SafeUser {
   fullName: string;
   cedula?: string;
   telefono?: string;
+  sexo?: 'M' | 'F' | null;
   imagen?: string | null;
   isActive: boolean;
   roles: string[];
@@ -27,6 +28,7 @@ export function toSafeUser(
     fullName: user.fullName!,
     cedula: user.cedula,
     telefono: user.telefono,
+    sexo: user.sexo ?? null,
     imagen: user.imagen ?? null,
     isActive: user.isActive ?? true,
     roles: user.roles ?? [],
@@ -49,6 +51,9 @@ export class SafeUserResponseDto {
 
   @ApiPropertyOptional({ example: '04145550189' })
   telefono?: string;
+
+  @ApiPropertyOptional({ enum: ['M', 'F'], nullable: true })
+  sexo?: 'M' | 'F' | null;
 
   @ApiPropertyOptional({ example: null, nullable: true })
   imagen?: string | null;
