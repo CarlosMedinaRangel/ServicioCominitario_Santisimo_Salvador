@@ -7,11 +7,18 @@ import {
 } from '@casl/ability';
 import { PackRule, packRules } from '@casl/ability/extra';
 import { User } from '../auth/entities/auth.entity';
-import {
-  ValidRoles,
-  hasAdminAccess,
-  isSuperUserRole,
-} from '../auth/interfaces/valid-roles';
+import { ValidRoles } from '../auth/interfaces/valid-roles';
+
+function isAdminRoleList(roles?: readonly string[] | null): boolean {
+  if (!roles?.length) return false;
+  return (
+    roles.includes(ValidRoles.admin) || roles.includes(ValidRoles.superAdmin)
+  );
+}
+
+function isSuperAdminRoleList(roles?: readonly string[] | null): boolean {
+  return Boolean(roles?.includes(ValidRoles.superAdmin));
+}
 
 export type AppAction =
   | 'manage'
@@ -23,7 +30,8 @@ export type AppAction =
   | 'verify'
   | 'revoke'
   | 'restore'
-  | 'updateRole';
+  | 'updateRole'
+  | 'linkEmployee';
 
 export interface EmployeeSubject {
   userId: string;
@@ -42,6 +50,7 @@ export type AppSubjectName =
   | 'all'
   | 'Employee'
   | 'AcademicPeriod'
+  | 'AvecCatalog'
   | 'Document'
   | 'User'
   | 'Seed';
@@ -77,25 +86,29 @@ export class CaslAbilityFactory {
     can('read', 'Employee', { userId: user.id });
     can(['read', 'create', 'revoke'], 'Document', { recipientId: user.id });
     can(['read', 'update'], 'User', { id: user.id });
+    if (!isSuperAdminRoleList(roles)) {
+      can('linkEmployee', 'User', { id: user.id });
+    }
 
-    // ── Privilegios administrativos (admin y super-user por herencia) ────────
-    if (hasAdminAccess(roles)) {
-      can('manage', ['Employee', 'AcademicPeriod', 'Document', 'Seed']);
+    // ── Privilegios administrativos (admin y super-admin por herencia) ────────
+    if (isAdminRoleList(roles)) {
+      can('manage', ['Employee', 'AcademicPeriod', 'AvecCatalog', 'Document', 'Seed']);
       can(['create', 'read', 'update', 'updateRole'], 'User');
 
       // Ningún usuario (incluido admin) puede degradar sus propios roles por HTTP
       cannot('updateRole', 'User', { id: user.id });
 
       // Protección del Administrador del Sistema frente a otros administradores
-      if (!isSuperUserRole(roles)) {
+      if (!isSuperAdminRoleList(roles)) {
         cannot(['update', 'delete', 'updateRole'], 'User', {
-          roles: { $in: [ValidRoles.superUser] },
+          roles: { $in: [ValidRoles.superAdmin] },
         });
       } else {
-        // El super-user tampoco puede tener ficha laboral vinculada ni perder su rol por HTTP
+        // El super-admin tampoco puede tener ficha laboral vinculada ni perder su rol por HTTP
         cannot('updateRole', 'User', {
-          roles: { $in: [ValidRoles.superUser] },
+          roles: { $in: [ValidRoles.superAdmin] },
         });
+        cannot('linkEmployee', 'User');
         cannot('create', 'Employee', { userId: user.id });
       }
     }

@@ -139,12 +139,12 @@
 - [x] Mover archivos reales confidenciales fuera de `Servicio_Comunitario_Frontend/public/docs/` a `docs/` (ignorado en `.gitignore`)
 - [ ] Solicitar archivos `.xls` equivalentes de nómina **Administrativo** y **Obrero** (validar si existen nóminas separadas por tipo de personal, columnas exactas, códigos de cargo y cómo deben reflejar/cruzar roles administrativos o promociones entre Docente ↔ Administrativo respecto a los Excel cargados)
 - [ ] Confirmar con Secretaría/RR.HH.: (a) significado operativo exacto de `Horas dedicación`, (b) nombres oficiales de los 5 cargos `isVerified=false` (`PSI`, `CDEM`, `CDE`, `CPD`, `CC`), (c) fuente oficial `PLANTEL` vs. `SISTEMA` ante discrepancias, y (d) si `Beneficio de Alimentación` es único o diferenciado por `EmployeeType`
-- [ ] Evaluar migración de rol `ValidRoles.user` -> `ValidRoles.employee` (`Empleado`) cuando se habiliten cuentas de estudiantes/representantes (por ahora la UI muestra `"Empleado"` y `ValidRoles.user` se mantiene para compatibilidad)
-
-#### Slice 3.0 (Completado): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)
+- [x] Renombrar `ValidRoles.superUser` (`'super-user'`) -> `ValidRoles.superAdmin` (`'super-admin'`) en BD/tokens/guards/frontend (`CaslAbilityFactory`, `UserRoleGuard`, seeder canónico y clientes CASL)
+- [ ] **Diseño futuro de roles CASL (al habilitar Phase 7 — Estudiantes/Representantes):** Mantener/redefinir `ValidRoles.user` como cuenta base mínima de autenticación, introducir `ValidRoles.employee` otorgándole vía `CaslAbilityFactory` todos los permisos actuales del personal no-admin (endpoints/vistas de empleados y constancias propias), y derivar subroles más restringidos (`student`, `representative`) desde `user` sin acceso a módulos de personal
+- [ ] **Slice 3.0 (Completado): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)**
 - [x] **3.0.1 — Motor Único de Políticas (`CaslModule` & `CaslAbilityFactory`):**
-  - [x] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-user` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `Document`, `User`, `Seed`) y reglas por propiedad/condición (`userId === user.id`, `recipientId === user.id`, protección `super-user`)
-  - [x] Reemplazar chequeos dispersos (`@Auth(...)`, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-user`) por `@Authorize(...)` / `@CheckPolicies(...)` + `PoliciesGuard`
+  - [x] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-admin` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `Document`, `User`, `Seed`) y reglas por propiedad/condición (`userId === user.id`, `recipientId === user.id`, protección `super-admin`)
+  - [x] Reemplazar chequeos dispersos (`@Auth(...)`, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-admin`) por `@Authorize(...)` / `@CheckPolicies(...)` + `PoliciesGuard`
 - [x] **3.0.2 — Contrato Backend → Frontend sin Duplicación de Reglas (`packRules`):**
   - [x] Exportar las reglas compiladas del usuario autenticado (`packRules(ability.rules)`) dentro del response de `/auth/login`, `/auth/me`, `/auth/me/employee` y self-update para que el backend sea la única fuente de verdad de accesos y el frontend hidrate capacidades dinámicamente
 
@@ -160,12 +160,12 @@
   - [x] Corregir `formatCedulaValue` y búsquedas por cédula (`ConstanciaService`, `ExcelUploadService`) para soportar prefijos **`V-` y `E-`** sin forzar `V` sobre `E-`, normalizando almacenamiento (`V-10744309` / formato canónico) y formateo con puntos solo en PDF
   - [x] Proteger `formatDateValue` ante `'00/00/0000'` devolviendo `null` en vez de `'0000-00-00'` (`Invalid Date`), y agregar helper `splitAvecFullName` usando `/\s{2,}/` para preservar apellidos compuestos (`DE`, `DEL`, `LA`)
 
-#### Slice 3B: Diccionarios Editables AVEC (`AvecCatalog` CRUD)
-- [ ] **3B.1 — Entidad, Repositorio y Seed de `AvecCatalog`:**
-  - [ ] Crear entidad `avec_catalogs` (`id`, `catalogType`: `'CARGO' | 'NIVEL_EDUCATIVO' | 'TITULO'`, `code`, `staffTypeScope` nullable `'DOCENTE' | 'ADMINISTRATIVO' | 'OBRERO'`, `labelMale`, `labelFemale`, `isVerified`) con índice único `(catalogType, code, COALESCE(staffTypeScope, 'GLOBAL'))`
-  - [ ] Seed inicial con los 8 títulos (`LEM`, `LEI`, `PG`, `PGP`, `LND`, `TND`, `TSI`, `NG`), 8 niveles educativos (`EI`, `EDP`, `EIP`, `EMG`, `EMG1`, `EMG2`, `EMGT`, `TODAS`) y 13 cargos (`8` confirmados `isVerified: true` + `5` pendientes `isVerified: false`: `PSI`, `CDEM`, `CDE`, `CPD`, `CC`)
-- [ ] **3B.2 — Servicio y Controlador CRUD `/avec-catalogs` (Admin):**
-  - [ ] Endpoints `GET` (con filtros por `catalogType` / `isVerified`), `POST`, `PATCH /:id` (editar etiquetas M/F y marcar `isVerified = true`) y `DELETE /:id` bloqueado si el código está referenciado en asignaciones/snapshots activos; suite `.spec.ts` + `.http.spec.ts`
+#### Slice 3B (Completado): Diccionarios Editables AVEC (`AvecCatalog` CRUD)
+- [x] **3B.1 — Entidad, Repositorio y Seed de `AvecCatalog`:**
+  - [x] Crear entidad `avec_catalogs` (`id`, `catalogType`: `'CARGO' | 'NIVEL_EDUCATIVO' | 'TITULO'`, `code`, `staffTypeScope` nullable `'DOCENTE' | 'ADMINISTRATIVO' | 'OBRERO'`, `labelMale`, `labelFemale`, `isVerified`) con índice único `(catalogType, code, COALESCE(staffTypeScope, 'GLOBAL'))`
+  - [x] Seed inicial con los 8 títulos (`LEM`, `LEI`, `PG`, `PGP`, `LND`, `TND`, `TSI`, `NG`), 8 niveles educativos (`EI`, `EDP`, `EIP`, `EMG`, `EMG1`, `EMG2`, `EMGT`, `TODAS`) y 13 cargos (`8` confirmados `isVerified: true` + `5` pendientes `isVerified: false`: `PSI`, `CDEM`, `CDE`, `CPD`, `CC`)
+- [x] **3B.2 — Servicio y Controlador CRUD `/avec-catalogs` (Admin):**
+  - [x] Endpoints `GET` (con filtros por `catalogType` / `isVerified`), `POST`, `PATCH /:id` (editar etiquetas M/F y marcar `isVerified = true`) y `DELETE /:id` bloqueado si el código está referenciado en asignaciones/snapshots activos; suite `.spec.ts` + `.http.spec.ts`
 
 #### Slice 3C: Configuración Institucional en BD (`InstitutionSettings` CRUD)
 - [ ] **3C.1 — Entidad Singleton `InstitutionSettings` y Migración de `D-17`:**

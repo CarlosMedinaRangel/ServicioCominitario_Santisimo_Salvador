@@ -77,7 +77,7 @@ describe('AuthService - User Governance & Role Management', () => {
     expect(updated.roles).toEqual([ValidRoles.user, ValidRoles.admin]);
   });
 
-  it('should forbid assigning super-user role or modifying an existing super-user account', async () => {
+  it('should forbid assigning super-admin role or modifying an existing super-admin account', async () => {
     const regularUser = createMockUser({
       id: 'regular-user-id',
       roles: [ValidRoles.user],
@@ -85,12 +85,12 @@ describe('AuthService - User Governance & Role Management', () => {
     (mocks.userRepo.findOne as jest.Mock).mockResolvedValue(regularUser);
 
     await expect(
-      service.updateUserRoles('regular-user-id', [ValidRoles.superUser], adminActor),
+      service.updateUserRoles('regular-user-id', [ValidRoles.superAdmin], adminActor),
     ).rejects.toThrow(ForbiddenException);
 
     const superAdmin = createMockAdminUser({
       id: 'super-admin-id',
-      roles: [ValidRoles.superUser],
+      roles: [ValidRoles.superAdmin],
     });
     (mocks.userRepo.findOne as jest.Mock).mockResolvedValue(superAdmin);
 

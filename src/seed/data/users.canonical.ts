@@ -27,7 +27,7 @@ export const CANONICAL_ADMIN_USER = {
   fullName: 'Administrador del Sistema',
   cedula: 'V12345678',
   telefono: '04141234567',
-  roles: [ValidRoles.superUser],
+  roles: [ValidRoles.superAdmin],
   isActive: true,
   imagen: null,
   publicId: null,

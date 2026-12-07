@@ -45,10 +45,13 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
     expect(
       ability.can('update', subject('User', { id: 'user-2' })),
     ).toBe(false);
+    expect(
+      ability.can('linkEmployee', subject('User', { id: 'user-1', roles: [ValidRoles.user] })),
+    ).toBe(true);
     expect(ability.can('updateRole', 'User')).toBe(false);
   });
 
-  it('grants admin full operational management while protecting self-demotion and super-user accounts', () => {
+  it('grants admin full operational management while protecting self-demotion and super-admin accounts', () => {
     const admin = { id: 'admin-1', roles: [ValidRoles.admin] };
     const ability = factory.createForUser(admin);
 
@@ -73,13 +76,13 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
       ),
     ).toBe(false);
 
-    // Cannot mutate or change roles of a super-user
+    // Cannot mutate or change roles of a super-admin
     expect(
       ability.can(
         'update',
         subject('User', {
           id: 'super-1',
-          roles: [ValidRoles.superUser],
+          roles: [ValidRoles.superAdmin],
         }),
       ),
     ).toBe(false);
@@ -88,14 +91,14 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
         'updateRole',
         subject('User', {
           id: 'super-1',
-          roles: [ValidRoles.superUser],
+          roles: [ValidRoles.superAdmin],
         }),
       ),
     ).toBe(false);
   });
 
-  it('inherits full admin rights for super-user, allows self profile update, and blocks employee link or role change', () => {
-    const superAdmin = { id: 'super-1', roles: [ValidRoles.superUser] };
+  it('inherits full admin rights for super-admin, allows self profile update, and blocks employee link or role change', () => {
+    const superAdmin = { id: 'super-1', roles: [ValidRoles.superAdmin] };
     const ability = factory.createForUser(superAdmin);
 
     expect(ability.can('manage', 'AcademicPeriod')).toBe(true);
@@ -105,7 +108,7 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
         'update',
         subject('User', {
           id: 'super-1',
-          roles: [ValidRoles.superUser],
+          roles: [ValidRoles.superAdmin],
         }),
       ),
     ).toBe(true);
@@ -114,7 +117,7 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
         'updateRole',
         subject('User', {
           id: 'super-1',
-          roles: [ValidRoles.superUser],
+          roles: [ValidRoles.superAdmin],
         }),
       ),
     ).toBe(false);
@@ -122,6 +125,12 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
       ability.can(
         'create',
         subject('Employee', { userId: 'super-1' }),
+      ),
+    ).toBe(false);
+    expect(
+      ability.can(
+        'linkEmployee',
+        subject('User', { id: 'super-1', roles: [ValidRoles.superAdmin] }),
       ),
     ).toBe(false);
   });
@@ -137,7 +146,7 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
         'update',
         subject('User', {
           id: 'super-1',
-          roles: [ValidRoles.superUser],
+          roles: [ValidRoles.superAdmin],
         }),
       ),
     ).toBe(false);

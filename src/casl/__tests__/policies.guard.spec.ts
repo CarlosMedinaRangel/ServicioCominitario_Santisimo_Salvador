@@ -75,7 +75,7 @@ describe('PoliciesGuard', () => {
     ]);
 
     const req: RequestWithAbility = {
-      user: createMockAdminUser({ id: 's1', roles: [ValidRoles.superUser] }),
+      user: createMockAdminUser({ id: 's1', roles: [ValidRoles.superAdmin] }),
     };
 
     expect(guard.canActivate(createContext(req))).toBe(true);
