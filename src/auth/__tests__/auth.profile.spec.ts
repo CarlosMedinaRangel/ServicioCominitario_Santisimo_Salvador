@@ -230,10 +230,10 @@ describe('AuthService - Profiles, Status & Updates', () => {
       expect(result).toBeDefined();
     });
 
-    it('should forbid another admin from editing a super-user account while allowing self-update', async () => {
+    it('should forbid another admin from editing a super-admin account while allowing self-update', async () => {
       const superAdmin = createMockAdminUser({
         id: 'super-admin-id',
-        roles: [ValidRoles.superUser],
+        roles: [ValidRoles.superAdmin],
       });
       const otherAdmin = createMockAdminUser({
         id: 'other-admin-id',

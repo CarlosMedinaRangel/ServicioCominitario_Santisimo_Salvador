@@ -347,7 +347,7 @@ describe('DocumentsController (Exhaustive HTTP Integration with Supertest)', () 
   });
 });
 
-describe('DocumentsController + Real DocumentsService + UserRoleGuard (Non-Mocked RBAC Integration)', () => {
+describe('DocumentsController + Real DocumentsService + PoliciesGuard (Non-Mocked CASL Integration)', () => {
   let app: INestApplication;
   let storedDoc: DocumentVerification;
 

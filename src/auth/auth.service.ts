@@ -24,11 +24,7 @@ import { TurnstileService } from './services/turnstile.service';
 import { UpdateUserDto } from './dto/update-auth.dto';
 import { CryptoService } from 'src/crypto/crypto.service';
 import { subject } from '@casl/ability';
-import {
-  ValidRoles,
-  hasAdminAccess,
-  isSuperUserRole,
-} from './interfaces/valid-roles';
+import { ValidRoles } from './interfaces/valid-roles';
 import { CaslAbilityFactory } from '../casl/casl-ability.factory';
 import { toEmployeeResponse } from '../empleados/mappers/employee-response.mapper';
 import {
@@ -275,8 +271,10 @@ export class AuthService {
     updateUserDto: UpdateUserDto,
     requestingUser?: User, // ← usuario autenticado
   ) {
-    const isAdmin = hasAdminAccess(requestingUser?.roles);
     const isSelfUpdate = requestingUser?.id === userId;
+    const actorAbility = requestingUser
+      ? this.caslAbilityFactory.createForUser(requestingUser)
+      : undefined;
 
     const { currentPassword, newPassword, removePhoto, ...profileData } =
       updateUserDto;
@@ -296,16 +294,15 @@ export class AuthService {
 
     if (!userActual) throw new UnauthorizedException('Usuario no encontrado');
 
-    if (
-      requestingUser &&
-      !isSelfUpdate &&
-      !this.caslAbilityFactory
-        .createForUser(requestingUser)
-        .can(
-          'update',
-          subject('User', { id: userActual.id, roles: userActual.roles }),
-        )
-    ) {
+    const canUpdateTarget = Boolean(
+      actorAbility?.can(
+        'update',
+        subject('User', { id: userActual.id, roles: userActual.roles }),
+      ),
+    );
+    const isAdminAction = Boolean(actorAbility && !isSelfUpdate && canUpdateTarget);
+
+    if (requestingUser && !isSelfUpdate && !canUpdateTarget) {
       throw new ForbiddenException(
         'Solo el Administrador del Sistema puede modificar su propia cuenta.',
       );
@@ -333,7 +330,7 @@ export class AuthService {
       activities.push({
         tipo: 'Cambio de Contraseña',
         descripcion: 'Contraseña actualizada',
-        detalle: isAdmin
+        detalle: isAdminAction
           ? 'Contraseña restablecida por un administrador'
           : 'El empleado cambió su contraseña',
         destacada: true,
@@ -358,7 +355,7 @@ export class AuthService {
 
     // ── Contraseña ────────────────────────────────────────────────────────
     if (newPassword) {
-      if (isAdmin && !isSelfUpdate) {
+      if (isAdminAction) {
         // Admin editando a otro usuario: permite recuperación sin exigir clave actual
       } else if (!currentPassword) {
         throw new BadRequestException(
@@ -438,35 +435,41 @@ export class AuthService {
     }
 
     const actorAbility = this.caslAbilityFactory.createForUser(actor);
-    if (
-      uniqueRoles.includes(ValidRoles.superUser) ||
-      isSuperUserRole(target.roles)
-    ) {
+    if (uniqueRoles.includes(ValidRoles.superAdmin)) {
       throw new ForbiddenException(
-        'El rol super-user es exclusivo del Administrador del Sistema y no puede asignarse ni modificarse.',
+        'El rol super-admin es exclusivo del Administrador del Sistema y no puede asignarse ni modificarse.',
       );
     }
 
-    const willHaveAdmin = hasAdminAccess(uniqueRoles);
-    if (
-      !actorAbility.can(
-        'updateRole',
-        subject('User', { id: target.id, roles: target.roles }),
-      ) ||
-      (target.id === actor.id && !willHaveAdmin)
-    ) {
+    const willHaveAdmin = this.caslAbilityFactory
+      .createForUser({ id: target.id, roles: uniqueRoles })
+      .can('manage', 'Employee');
+    const canUpdateTargetRole = actorAbility.can(
+      'updateRole',
+      subject('User', { id: target.id, roles: target.roles }),
+    );
+
+    if (target.id === actor.id && (!canUpdateTargetRole || !willHaveAdmin)) {
       throw new ForbiddenException(
         'No puedes quitarte el rol de administrador a tu propia cuenta.',
       );
     }
 
-    const wasAdmin = hasAdminAccess(target.roles);
+    if (!canUpdateTargetRole) {
+      throw new ForbiddenException(
+        'El rol super-admin es exclusivo del Administrador del Sistema y no puede asignarse ni modificarse.',
+      );
+    }
+
+    const wasAdmin = this.caslAbilityFactory
+      .createForUser(target)
+      .can('manage', 'Employee');
     if (wasAdmin && !willHaveAdmin) {
       const allUsers = await this.userRepository.find({
         where: { isActive: true },
       });
       const activeAdminsCount = allUsers.filter((u) =>
-        hasAdminAccess(u.roles),
+        this.caslAbilityFactory.createForUser(u).can('manage', 'Employee'),
       ).length;
 
       if (activeAdminsCount <= 1) {

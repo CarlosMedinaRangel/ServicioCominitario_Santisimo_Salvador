@@ -5,7 +5,9 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { subject } from '@casl/ability';
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,10 +16,7 @@ import { Employee } from '../entities/employee.entity';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import { Activity } from '../entities/activity.entity';
 import { User } from 'src/auth/entities/auth.entity';
-import {
-  hasAdminAccess,
-  isSuperUserRole,
-} from 'src/auth/interfaces/valid-roles';
+import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 import { IErrorsTypeORM } from 'src/interfaces/error.response';
 import { CryptoService } from 'src/crypto/crypto.service';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
@@ -45,6 +44,8 @@ export class EmpleadosService {
     private readonly activityService: ActivityService,
     private readonly employeeUpsertService: EmployeeUpsertService,
     private readonly academicPeriodsService: AcademicPeriodsService,
+    @Optional()
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) {}
 
   async create(createEmpleadoDto: CreateEmpleadoDto) {
@@ -58,7 +59,11 @@ export class EmpleadosService {
       );
     }
 
-    if (isSuperUserRole(user.roles)) {
+    if (
+      !this.caslAbilityFactory
+        .createForUser(user)
+        .can('linkEmployee', subject('User', { id: user.id, roles: user.roles }))
+    ) {
       throw new ForbiddenException(
         'La cuenta del Administrador del Sistema no puede vincularse a una ficha laboral de empleado.',
       );
@@ -365,14 +370,16 @@ export class EmpleadosService {
   }
 
   private async ensureAnotherActiveAdminRemains(targetUser: User) {
-    if (!hasAdminAccess(targetUser.roles)) return;
+    if (!this.caslAbilityFactory.createForUser(targetUser).can('manage', 'Employee')) {
+      return;
+    }
     if (typeof this.userRepository.find !== 'function') return;
 
     const activeUsers = await this.userRepository.find({
       where: { isActive: true },
     });
     const activeAdminsCount = activeUsers.filter((u) =>
-      hasAdminAccess(u.roles),
+      this.caslAbilityFactory.createForUser(u).can('manage', 'Employee'),
     ).length;
 
     if (activeAdminsCount <= 1) {

@@ -13,7 +13,7 @@ export class UpdateUserRolesDto {
   @ArrayNotEmpty({ message: 'El usuario debe conservar al menos un rol.' })
   @IsEnum(ValidRoles, {
     each: true,
-    message: 'Cada rol debe ser válido (user, admin, super-user).',
+    message: 'Cada rol debe ser válido (user, admin, super-admin).',
   })
   roles!: ValidRoles[];
 }

@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { subject } from '@casl/ability';
 import { DataSource } from 'typeorm';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import { EmployeeUpsertService } from './employee-upsert.service';
 import { User } from 'src/auth/entities/auth.entity';
-import { isSuperUserRole } from 'src/auth/interfaces/valid-roles';
+import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
 import {
@@ -28,6 +29,8 @@ export class ExcelUploadService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly employeeUpsertService: EmployeeUpsertService,
+    @Optional()
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) { }
 
   async uploadFile(
@@ -94,9 +97,16 @@ export class ExcelUploadService {
             }
 
             if (user) {
-              if (isSuperUserRole(user.roles)) {
+              if (
+                !this.caslAbilityFactory
+                  .createForUser(user)
+                  .can(
+                    'linkEmployee',
+                    subject('User', { id: user.id, roles: user.roles }),
+                  )
+              ) {
                 throw new Error(
-                  'La cuenta del Administrador del Sistema (super-user) está protegida y no puede vincularse ni modificarse mediante carga masiva.',
+                  'La cuenta del Administrador del Sistema (super-admin) está protegida y no puede vincularse ni modificarse mediante carga masiva.',
                 );
               }
               const userUpdates: Partial<User> = {};

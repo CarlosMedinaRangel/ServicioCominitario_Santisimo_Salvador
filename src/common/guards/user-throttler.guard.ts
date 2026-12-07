@@ -16,7 +16,8 @@ import {
 } from '@nestjs/throttler';
 import { Reflector } from '@nestjs/core';
 import { User } from 'src/auth/entities/auth.entity';
-import { JwtPayload, hasAdminAccess } from 'src/auth/interfaces';
+import { JwtPayload } from 'src/auth/interfaces';
+import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 
 /**
  * Global rate-limiter guard that tracks authenticated requests by verified
@@ -84,6 +85,8 @@ export class RolePdfThrottleGuard implements CanActivate {
     @Optional()
     @InjectThrottlerStorage()
     private readonly storageService?: ThrottlerStorage,
+    @Optional()
+    private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -91,7 +94,9 @@ export class RolePdfThrottleGuard implements CanActivate {
       .switchToHttp()
       .getRequest<{ user?: User; ip?: string }>();
     const user = req?.user;
-    const isAdmin = hasAdminAccess(user?.roles);
+    const isAdmin = this.caslAbilityFactory
+      .createForUser(user)
+      .can('manage', 'Employee');
     const limit = isAdmin ? 30 : 10;
     const ttlMs = 60_000;
     const key = user?.id
