@@ -10,8 +10,10 @@ import { Activity } from '../empleados/entities/activity.entity';
 import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
+import { AvecCatalog } from '../avec-catalogs/entities/avec-catalog.entity';
 
 import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
+import { AvecCatalogSeeder } from './seeders/avec-catalog.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
 import { ActivitySeeder } from './seeders/activity.seeder';
@@ -36,8 +38,11 @@ export class SeedService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(DocumentVerification)
     private readonly docVerificationRepository: Repository<DocumentVerification>,
+    @InjectRepository(AvecCatalog)
+    private readonly avecCatalogRepository: Repository<AvecCatalog>,
     private readonly configService: ConfigService,
     private readonly academicPeriodSeeder: AcademicPeriodSeeder,
+    private readonly avecCatalogSeeder: AvecCatalogSeeder,
     private readonly userSeeder: UserSeeder,
     private readonly employeeSeeder: EmployeeSeeder,
     private readonly activitySeeder: ActivitySeeder,
@@ -56,6 +61,7 @@ export class SeedService {
 
     // 1. Ejecutar seeders en orden de dependencia relacional
     const periods = await this.academicPeriodSeeder.run();
+    const avecCatalogs = await this.avecCatalogSeeder.run();
     const users = await this.userSeeder.run();
     const employees = await this.employeeSeeder.run(users, periods);
     const activities = await this.activitySeeder.run(employees);
@@ -64,6 +70,7 @@ export class SeedService {
     return {
       message: 'Database seeded successfully',
       academicPeriodsCount: 2,
+      avecCatalogsCount: avecCatalogs.count,
       usersCount: 1 + 6 + users.bulk.length,
       employeesCount: 6 + employees.bulk.length,
       activitiesCount: activities.activitiesCount,
@@ -80,6 +87,7 @@ export class SeedService {
     await this.assignmentRepository.query('DELETE FROM employee_period_assignments');
     await this.employeeRepository.query('DELETE FROM employees');
     await this.academicPeriodRepository.query('DELETE FROM academic_periods');
+    await this.avecCatalogRepository.query('DELETE FROM avec_catalogs');
     await this.userRepository.query('DELETE FROM users');
   }
 }

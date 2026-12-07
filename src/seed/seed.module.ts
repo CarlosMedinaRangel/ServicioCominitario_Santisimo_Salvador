@@ -11,8 +11,10 @@ import { Activity } from '../empleados/entities/activity.entity';
 import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
+import { AvecCatalog } from '../avec-catalogs/entities/avec-catalog.entity';
 
 import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
+import { AvecCatalogSeeder } from './seeders/avec-catalog.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
 import { ScheduleSeeder } from './seeders/schedule.seeder';
@@ -30,6 +32,7 @@ import { DocumentSeeder } from './seeders/document.seeder';
       Activity,
       User,
       DocumentVerification,
+      AvecCatalog,
     ]),
     ConfigModule,
   ],
@@ -37,6 +40,7 @@ import { DocumentSeeder } from './seeders/document.seeder';
   providers: [
     SeedService,
     AcademicPeriodSeeder,
+    AvecCatalogSeeder,
     UserSeeder,
     EmployeeSeeder,
     ScheduleSeeder,
