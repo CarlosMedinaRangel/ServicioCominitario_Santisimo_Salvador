@@ -20,6 +20,7 @@ import {
 } from 'src/documents/entities/document-verification.entity';
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
+import { AvecCatalogsService } from 'src/avec-catalogs/avec-catalogs.service';
 import { InstitutionSettingsService } from 'src/institution-settings/institution-settings.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
@@ -47,6 +48,8 @@ export class ConstanciaService {
     private readonly academicPeriodsService: AcademicPeriodsService,
     @Optional()
     private readonly institutionSettingsService?: InstitutionSettingsService,
+    @Optional()
+    private readonly avecCatalogsService?: AvecCatalogsService,
   ) {}
 
   private async findEmployee(id: string): Promise<Employee> {
@@ -217,13 +220,24 @@ export class ConstanciaService {
     const employee = await this.findEmployee(id);
     const empView = toEmployeeResponse(employee, activePeriod?.id);
     const user = employee.user!;
+    if (this.avecCatalogsService) {
+      empView.position = await this.avecCatalogsService.resolveCargoLabel(
+        empView.cargoCode ?? empView.position,
+        user.sexo,
+        empView.employeeType,
+      );
+    }
     const { director, rector, institutionName } =
       await this.resolveInstitutionalSignatories(activePeriod?.id);
 
     const employerName = director.name;
-    const employerPosition = director.position;
+    const employerPosition = this.avecCatalogsService
+      ? await this.avecCatalogsService.resolveCargoLabel(director.position)
+      : director.position;
     const secondarySignerName = rector.name;
-    const secondarySignerPosition = rector.position;
+    const secondarySignerPosition = this.avecCatalogsService
+      ? await this.avecCatalogsService.resolveCargoLabel(rector.position)
+      : rector.position;
     const employerCompany = institutionName;
     const issuedBySummary = `${employerName} (${employerPosition}) / ${rector.name} (${rector.position})`;
 
