@@ -5,6 +5,7 @@ import { DocumentVerificationRepository } from './document-verification.reposito
 import { DocumentsService } from './documents.service';
 import { DocumentsController } from './documents.controller';
 import { AuthModule } from '../auth/auth.module';
+import { AvecCatalogsModule } from '../avec-catalogs/avec-catalogs.module';
 import { User } from '../auth/entities/auth.entity';
 import { EmployeePeriodAssignment } from '../empleados/entities/employee-period-assignment.entity';
 import { EmployeePeriodAssignmentRepository } from '../empleados/repositories/employee-period-assignment.repository';
@@ -17,6 +18,7 @@ import { EmployeePeriodAssignmentRepository } from '../empleados/repositories/em
       EmployeePeriodAssignment,
     ]),
     forwardRef(() => AuthModule),
+    AvecCatalogsModule,
   ],
   controllers: [DocumentsController],
   providers: [

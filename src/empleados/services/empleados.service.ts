@@ -20,6 +20,7 @@ import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 import { IErrorsTypeORM } from 'src/interfaces/error.response';
 import { CryptoService } from 'src/crypto/crypto.service';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
+import { AvecCatalogsService } from 'src/avec-catalogs/avec-catalogs.service';
 import { EmployeeUpsertService } from './employee-upsert.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
@@ -46,7 +47,29 @@ export class EmpleadosService {
     private readonly academicPeriodsService: AcademicPeriodsService,
     @Optional()
     private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
+    @Optional()
+    private readonly avecCatalogsService?: AvecCatalogsService,
   ) {}
+
+  private async resolveViewPositions<
+    T extends {
+      position: string;
+      cargoCode?: string | null;
+      employeeType?: string;
+      user?: { sexo?: string | null };
+    },
+  >(views: T[]): Promise<T[]> {
+    if (!this.avecCatalogsService || views.length === 0) return views;
+    const resolver = await this.avecCatalogsService.getCargoLabelResolver();
+    for (const view of views) {
+      const code = view.cargoCode ?? view.position;
+      const resolved = resolver(code, view.user?.sexo, view.employeeType);
+      if (resolved) {
+        view.position = resolved;
+      }
+    }
+    return views;
+  }
 
   async create(createEmpleadoDto: CreateEmpleadoDto) {
     const user = await this.userRepository.findOneBy({
@@ -184,7 +207,9 @@ export class EmpleadosService {
       const skip = (pageNum - 1) * limitNum;
 
       const [rows, total] = await qb.skip(skip).take(limitNum).getManyAndCount();
-      const data = rows.map((emp) => toEmployeeResponse(emp, targetPeriodId));
+      const data = await this.resolveViewPositions(
+        rows.map((emp) => toEmployeeResponse(emp, targetPeriodId)),
+      );
 
       return {
         data,
@@ -196,7 +221,9 @@ export class EmpleadosService {
 
     // Modo array completo
     const rows = await qb.getMany();
-    return rows.map((emp) => toEmployeeResponse(emp, targetPeriodId));
+    return this.resolveViewPositions(
+      rows.map((emp) => toEmployeeResponse(emp, targetPeriodId)),
+    );
   }
 
   async getCounts() {
@@ -250,7 +277,9 @@ export class EmpleadosService {
       throw new BadRequestException(`No hay empleado con este "${id}" ID`);
     }
 
-    const view = toEmployeeResponse(employee, academicPeriodId);
+    const [view] = await this.resolveViewPositions([
+      toEmployeeResponse(employee, academicPeriodId),
+    ]);
 
     const digitalIdToken = this.cryptoService.encryptPayload(
       {

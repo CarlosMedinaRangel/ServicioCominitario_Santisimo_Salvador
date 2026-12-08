@@ -46,12 +46,18 @@ export interface UserSubject {
   roles?: string[];
 }
 
+export interface PayrollSnapshotSubject {
+  employeeId: string;
+}
+
 export type AppSubjectName =
   | 'all'
   | 'Employee'
   | 'AcademicPeriod'
   | 'AvecCatalog'
   | 'InstitutionSettings'
+  | 'PayrollImport'
+  | 'PayrollSnapshot'
   | 'Document'
   | 'User'
   | 'Seed';
@@ -59,6 +65,7 @@ export type AppSubjectName =
 export type AppSubject =
   | AppSubjectName
   | (ForcedSubject<'Employee'> & EmployeeSubject)
+  | (ForcedSubject<'PayrollSnapshot'> & PayrollSnapshotSubject)
   | (ForcedSubject<'Document'> & DocumentSubject)
   | (ForcedSubject<'User'> & UserSubject);
 
@@ -85,6 +92,7 @@ export class CaslAbilityFactory {
     // ── Reglas base para cualquier usuario autenticado (empleado estándar) ───
     can('read', 'AcademicPeriod');
     can('read', 'Employee', { userId: user.id });
+    can('read', 'PayrollSnapshot', { employeeId: user.id });
     can(['read', 'create', 'revoke'], 'Document', { recipientId: user.id });
     can(['read', 'update'], 'User', { id: user.id });
     if (!isSuperAdminRoleList(roles)) {
@@ -98,6 +106,8 @@ export class CaslAbilityFactory {
         'AcademicPeriod',
         'AvecCatalog',
         'InstitutionSettings',
+        'PayrollImport',
+        'PayrollSnapshot',
         'Document',
         'Seed',
       ]);

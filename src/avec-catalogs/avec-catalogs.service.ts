@@ -15,9 +15,19 @@ import { CreateAvecCatalogDto } from './dto/create-avec-catalog.dto';
 import { UpdateAvecCatalogDto } from './dto/update-avec-catalog.dto';
 import { AvecCatalog, AvecCatalogType } from './entities/avec-catalog.entity';
 
+export type CargoLabelResolver = (
+  codeOrPosition?: string | null,
+  sexo?: string | null,
+  staffType?: string | null,
+) => string;
+
 @Injectable()
 export class AvecCatalogsService {
   private readonly logger = new Logger(AvecCatalogsService.name);
+  private cargoLabelCache: Map<
+    string,
+    { labelMale: string; labelFemale: string }
+  > | null = null;
 
   constructor(
     private readonly avecCatalogsRepo: AvecCatalogsRepository,
@@ -65,6 +75,7 @@ export class AvecCatalogsService {
       });
 
       const saved = await this.avecCatalogsRepo.save(entry);
+      this.cargoLabelCache = null;
       this.logger.log(
         `Catálogo AVEC creado: ${saved.catalogType}:${saved.code} (${saved.scopeKey ?? saved.staffTypeScope ?? 'GLOBAL'})`,
       );
@@ -111,7 +122,9 @@ export class AvecCatalogsService {
     }
 
     try {
-      return await this.avecCatalogsRepo.save(entry);
+      const saved = await this.avecCatalogsRepo.save(entry);
+      this.cargoLabelCache = null;
+      return saved;
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
         throw new ConflictException(
@@ -133,8 +146,50 @@ export class AvecCatalogsService {
     }
 
     await this.avecCatalogsRepo.remove(entry);
+    this.cargoLabelCache = null;
     this.logger.log(`Catálogo AVEC eliminado: ${entry.catalogType}:${entry.code}`);
     return { deleted: true, id: entry.id };
+  }
+
+  async getCargoLabelResolver(): Promise<CargoLabelResolver> {
+    if (!this.cargoLabelCache) {
+      const entries = await this.avecCatalogsRepo.findAllFiltered({
+        catalogType: AvecCatalogType.CARGO,
+      });
+      const map = new Map<string, { labelMale: string; labelFemale: string }>();
+      for (const entry of entries) {
+        const key = `${entry.staffTypeScope ?? 'GLOBAL'}:${entry.code.trim().toUpperCase()}`;
+        map.set(key, {
+          labelMale: entry.labelMale,
+          labelFemale: entry.labelFemale,
+        });
+      }
+      this.cargoLabelCache = map;
+    }
+
+    const cache = this.cargoLabelCache;
+    return (codeOrPosition, sexo, staffType) => {
+      const raw = String(codeOrPosition ?? '').trim();
+      if (!raw) return '';
+      const code = raw.toUpperCase();
+      const scoped = staffType
+        ? cache.get(`${staffType.toUpperCase()}:${code}`)
+        : undefined;
+      const entry = scoped ?? cache.get(`GLOBAL:${code}`);
+      if (!entry) return raw;
+      return String(sexo ?? '').toUpperCase() === 'F'
+        ? entry.labelFemale
+        : entry.labelMale;
+    };
+  }
+
+  async resolveCargoLabel(
+    codeOrPosition?: string | null,
+    sexo?: string | null,
+    staffType?: string | null,
+  ): Promise<string> {
+    const resolver = await this.getCargoLabelResolver();
+    return resolver(codeOrPosition, sexo, staffType);
   }
 
   private async countActiveReferences(entry: AvecCatalog): Promise<number> {

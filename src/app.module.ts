@@ -11,12 +11,14 @@ import { DocumentsModule } from './documents/documents.module';
 import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 
 import { ThrottlerModule } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
+import { CargoResolutionInterceptor } from './avec-catalogs/interceptors/cargo-resolution.interceptor';
 
 import { AcademicPeriodsModule } from './academic-periods/academic-periods.module';
 import { AvecCatalogsModule } from './avec-catalogs/avec-catalogs.module';
 import { InstitutionSettingsModule } from './institution-settings/institution-settings.module';
+import { PayrollModule } from './payroll/payroll.module';
 import { CaslModule } from './casl/casl.module';
 
 @Module({
@@ -54,6 +56,8 @@ import { CaslModule } from './casl/casl.module';
 
     InstitutionSettingsModule,
 
+    PayrollModule,
+
     CaslModule,
 
     PrinterModule,
@@ -69,6 +73,10 @@ import { CaslModule } from './casl/casl.module';
     {
       provide: APP_GUARD,
       useClass: UserThrottlerGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: CargoResolutionInterceptor,
     },
   ],
 })

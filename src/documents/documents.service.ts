@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike, Between } from 'typeorm';
@@ -21,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { subject } from '@casl/ability';
 import { User } from '../auth/entities/auth.entity';
 import { CaslAbilityFactory } from '../casl/casl-ability.factory';
+import { AvecCatalogsService } from '../avec-catalogs/avec-catalogs.service';
 
 export interface IssueDocumentParams {
   documentType: DocumentVerification['documentType'];
@@ -60,6 +62,8 @@ export class DocumentsService {
     private readonly cryptoService: CryptoService,
     private readonly qrGeneratorService: QrGeneratorService,
     private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
+    @Optional()
+    private readonly avecCatalogsService?: AvecCatalogsService,
   ) {}
 
   /**
@@ -155,6 +159,15 @@ export class DocumentsService {
         user.employee.userId,
       );
 
+      const rawCargo = assignment?.cargoCode ?? assignment?.position ?? 'Docente';
+      const resolvedCargo = this.avecCatalogsService
+        ? await this.avecCatalogsService.resolveCargoLabel(
+            rawCargo,
+            user.sexo,
+            assignment?.employeeType,
+          )
+        : rawCargo;
+
       if (!user.isActive) {
         return {
           isValid: false,
@@ -171,7 +184,7 @@ export class DocumentsService {
             issuedByName: 'Dirección del Plantel',
             issuedAt: new Date(payload.issuedAt),
             metadata: {
-              cargo: assignment?.position ?? 'Docente',
+              cargo: resolvedCargo,
               employeeType: assignment?.employeeType,
               estatusLaboral: 'INACTIVO / DESVINCULADO',
             },
@@ -193,7 +206,7 @@ export class DocumentsService {
           issuedByName: 'Dirección del Plantel',
           issuedAt: new Date(payload.issuedAt),
           metadata: {
-            cargo: assignment?.position ?? 'Docente',
+            cargo: resolvedCargo,
             employeeType: assignment?.employeeType,
             correo: user.email,
             telefono: user.telefono,
