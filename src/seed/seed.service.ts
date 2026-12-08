@@ -91,6 +91,8 @@ export class SeedService {
   private async deleteTables() {
     // Eliminación en orden inverso para respetar restricciones de Foreign Key
     await this.docVerificationRepository.query('DELETE FROM document_verifications');
+    await this.docVerificationRepository.query('DELETE FROM payroll_snapshots');
+    await this.docVerificationRepository.query('DELETE FROM payroll_imports');
     await this.activityRepository.query('DELETE FROM activities');
     await this.groupRepository.query('DELETE FROM groups');
     await this.scheduleRepository.query('DELETE FROM schedules');

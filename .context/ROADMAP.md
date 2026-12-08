@@ -25,7 +25,7 @@
 | D-02 | Default crypto secret fallback | `prototype-ok` | Set QR_SECRET_KEY in production env |
 | D-03 | JWT returned in JSON body + cookie | `resolved` | Token stripped from response body across login and /auth/me (cookie only). Strict allowlist projection (toSafeUser) & universal { select: false } sensitive columns |
 | D-04 | Test/private routes in controller | `resolved` | Removed /private* test routes from auth.controller |
-| D-05 | Prototype seedActivities generator in production service | `prototype-ok` | Remove `seedActivities` method & `POST /:id/seed-activities` endpoint. Note: The activities table in `constanciaMensual.report.ts` was commented out with `AI_PRESERVE_FEATURE`, making this generator orphaned and safe to deprecate/remove |
+| D-05 | Prototype seedActivities generator in production service | `resolved` | Verificado en Slice 3D: método `seedActivities` y endpoint `POST /:id/seed-activities` ya no existen en `EmpleadosService` / `EmpleadosController`. |
 | D-07 | God service (`empleados.service.ts`, originally 788 lines) | `resolved` | Decomposed into `services/empleados.service.ts` (CRUD), `services/constancia.service.ts`, `services/excel-upload.service.ts`, and `utils/excel-parser.util.ts` without barrel wrappers |
 | D-09 | Orchestration + PDF generation entangled in employee CRUD | `resolved` | Extracted `ConstanciaService` to isolate pdfmake document definitions, cryptographic QR seal issuance, and employer signatory metadata out of `empleados.service.ts` |
 | D-10 | `exports: [EmpleadosModule]` self-export | `resolved` | Cleaned exports array in EmpleadosModule |
@@ -40,7 +40,7 @@
 | D-29 | Direct generic Repository injection instead of custom repository classes | `resolved` | Implemented custom `AcademicPeriodsRepository`, `EmployeeRepository`, `EmployeePeriodAssignmentRepository`, `UserRepository`, and `DocumentVerificationRepository` extending `Repository<T>` in Phase 2 |
 | D-30 | Swagger at /api conflicts | `resolved` | Mounted at /docs in main.ts |
 | D-36 | Trayectoria Laboral Escolar / Historial de Cargos Institucionales (Job/Academic Position History) | `resolved` | Implemented normalized `employee_period_assignments` table tied to `academic_periods` + `EmployeeType` (`DOCENTE`, `ADMINISTRATIVO`, `OBRERO`) via shared `EmployeeUpsertService` in Phase 2 |
-| D-37 | Auto-Mapping de Columnas adaptado a Plantilla XLS/CSV Oficial del Colegio | `remove-on-real-data` | Found: 2026-11-04. El auto-mapeo en `AdminColumnMappingModal.tsx` se limita estrictamente a los títulos exactos vigentes del prototipo (ignorando mayúsculas/minúsculas). **Condición:** Cuando la institución suministre la plantilla oficial de Excel/nómina con sus encabezados reales, actualizar la lista de coincidencia de cabeceras para que coincida de forma 100% nativa con las columnas institucionales. |
+| D-37 | Auto-Mapping de Columnas adaptado a Plantilla XLS/CSV Oficial del Colegio | `resolved` | Actualizado en Slice 3D: auto-mapeo nativo de cabeceras reales AVEC tanto en `AdminColumnMappingModal.tsx` como en `resolveAvecAutoMapping` (`excel-parser.util.ts`). |
 | D-41 | DeprecationWarning `pg@9.0`: `client.query()` concurrente en `activity-service` | `resolved` | Refactorizado `logMany` para inserción en lote (`save(activities)`) con una sola consulta `findOneBy`, eliminando concurrencia sobre socket de `pg`. |
 | D-42 | Formato de Período Escolar Oficial ("Año Escolar") en Constancias y Períodos | `resolved` | Implemented `AcademicPeriod` ("Septiembre 2026 - Julio 2027") across `ConstanciaService`, `DigitalIDCard`, and period selectors in Phase 2 |
 
@@ -123,8 +123,8 @@
 
 - [x] Fix D-07: Decompose `empleados.service.ts` (788 lines -> `services/empleados.service.ts`, `services/constancia.service.ts`, `services/excel-upload.service.ts`, `utils/excel-parser.util.ts`)
 - [x] Fix D-27: Change bcrypt.hashSync to async (Fully verified across auth, empleados, and seeders)
-- [ ] Fix D-28: Add atomic transaction (`dataSource.transaction` / `QueryRunner`) and bulk optimization to Excel `uploadFile`
-- [ ] Fix D-29: Create custom repository classes extending `Repository<T>` for domain queries (aligned with D-07 decomposition)
+- [x] Fix D-28: Add atomic transaction (`dataSource.transaction` / `QueryRunner`) and bulk optimization to Excel `uploadFile`
+- [x] Fix D-29: Create custom repository classes extending `Repository<T>` for domain queries (aligned with D-07 decomposition)
 - [x] Fix D-09: Extract `ConstanciaService` (isolate pdfmake reports and cryptographic QR seal issuance from employee CRUD)
 - [x] Implement `AcademicPeriod` entity (`Año Escolar`, e.g. `"Septiembre 2025 - Julio 2026"`) to historically bind `schedules`, `groups`, and career/position history (`D-36`) (Advanced from Phase 6 to establish clean relational foundations before real XLS data arrival):
   - [x] Backend: Define `AcademicPeriod` entity (`id`, `label` e.g. `"Septiembre 2025 - Julio 2026"`, `startDate`, `endDate`, `isActive`) and seed canonical school years (`D-42`). *(Note: Monthly payroll/payment periods remain simple point-in-time metadata strings/dates and do NOT require a dedicated DB entity table)*
@@ -141,7 +141,7 @@
 - [ ] Confirmar con Secretaría/RR.HH.: (a) significado operativo exacto de `Horas dedicación`, (b) nombres oficiales de los 5 cargos `isVerified=false` (`PSI`, `CDEM`, `CDE`, `CPD`, `CC`), (c) fuente oficial `PLANTEL` vs. `SISTEMA` ante discrepancias, y (d) si `Beneficio de Alimentación` es único o diferenciado por `EmployeeType`
 - [x] Renombrar `ValidRoles.superUser` (`'super-user'`) -> `ValidRoles.superAdmin` (`'super-admin'`) en BD/tokens/guards/frontend (`CaslAbilityFactory`, `UserRoleGuard`, seeder canónico y clientes CASL)
 - [ ] **Diseño futuro de roles CASL (al habilitar Phase 7 — Estudiantes/Representantes):** Mantener/redefinir `ValidRoles.user` como cuenta base mínima de autenticación, introducir `ValidRoles.employee` otorgándole vía `CaslAbilityFactory` todos los permisos actuales del personal no-admin (endpoints/vistas de empleados y constancias propias), y derivar subroles más restringidos (`student`, `representative`) desde `user` sin acceso a módulos de personal
-- [ ] **Slice 3.0 (Completado): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)**
+- [x] **Slice 3.0 (Completado): Autorización Centralizada Backend-Driven con CASL (`@casl/ability`)**
 - [x] **3.0.1 — Motor Único de Políticas (`CaslModule` & `CaslAbilityFactory`):**
   - [x] Instalar `@casl/ability` y centralizar en `CaslAbilityFactory` toda la matriz de roles, herencia (`super-admin` → `admin` → `user`), permisos por recurso (`Employee`, `AcademicPeriod`, `Document`, `User`, `Seed`) y reglas por propiedad/condición (`userId === user.id`, `recipientId === user.id`, protección `super-admin`)
   - [x] Reemplazar chequeos dispersos (`@Auth(...)`, `assertSelfOrAdmin`, validación de propietario en `DocumentsService.revokeDocument`, protección de `super-admin`) por `@Authorize(...)` / `@CheckPolicies(...)` + `PoliciesGuard`
@@ -174,15 +174,15 @@
 - [x] **3C.2 — Endpoints `GET /institution-settings` y `PATCH /institution-settings` (Admin):**
   - [x] Seed inicial idempotente con los datos reales de 2023/2026 y reemplazo del fallback quemado en `ConstanciaService.resolveInstitutionalSignatories`
 
-#### Slice 3D: Tablas de Nómina Mensual (`PayrollImport` & `PayrollSnapshot`) e Importador `.xls` Real
-- [ ] **3D.1 — Entidades y Repositorios de Nómina Mensual:**
-  - [ ] `PayrollImport`: metadatos de cada lote subido (`periodYear`, `periodMonth`, `academicPeriodId`, `staffType`, `filename`, `totalRowsProcessed`, `skippedVacancies`, `discrepancyWarningsCount`, `newCodesDetected`, `uploadedByUserId`, `createdAt`)
-  - [ ] `PayrollSnapshot` (separada de `Employee` y `EmployeePeriodAssignment`, vinculada a `employeeId`, `academicPeriodId`, `importId` con `UNIQUE(employeeId, periodYear, periodMonth, staffType)`): todas las columnas monetarias del Excel (`sueldoClasificacion`, `sueldoSistema`, `sueldoPlantel`, todas las primas incluso las en `0.00`, deducciones `SSO`/`RPE`/`FAOV` en Bs., totales bruto/neto, `hasSystemDiscrepancy`, `discrepancyDetails` JSONB, `cargoCodeAtPeriod`, `educationLevelAtPeriod`) protegidas estrictamente con **`{ select: false }` + `@ApiHideProperty()`**
-- [ ] **3D.2 — Servicio de Importación `.xls` Real (SheetJS directo, sin `.csv`):**
-  - [ ] Leer `.xls` directo en `ExcelUploadService` (evitando corrupción UTF-8/BOM del `.csv` manual), omitir y contar filas `VACANTE` / `V-0`, usar estrictamente `Fecha de ingreso al Plantel`
-  - [ ] **Resiliencia operativa:** no auto-desactivar usuarios ausentes del lote (evitar bajas falsas al subir una sola nómina); sobrescribir solo datos vigentes (`fullName`, `sexo`, `religion`, `academicTitleCode`, `postgraduateLevel`) y versionar asignación anual + snapshot mensual atómicamente en `dataSource.transaction`
-  - [ ] **Auto-descubrimiento + Discrepancias:** ante códigos desconocidos de `Cargo`/`Título`/`Nivel`, auto-crear fila en `avec_catalogs` con `isVerified: false` y devolver advertencias no bloqueantes junto al detalle de discrepancias `Plantel vs. SISTEMA`
-  - [ ] Deprecar datos/endpoints de prueba (`D-05` `seedActivities`, `D-18` mocks) y actualizar cobertura de tests unitarios + integración
+#### Slice 3D (Completado): Tablas de Nómina Mensual (`PayrollImport` & `PayrollSnapshot`) e Importador `.xls` Real
+- [x] **3D.1 — Entidades y Repositorios de Nómina Mensual:**
+  - [x] `PayrollImport`: metadatos de cada lote subido (`periodYear`, `periodMonth`, `academicPeriodId`, `staffType`, `filename`, `totalRowsProcessed`, `skippedVacancies`, `discrepancyWarningsCount`, `newCodesDetected`, `uploadedByUserId`, `createdAt`)
+  - [x] `PayrollSnapshot` (separada de `Employee` y `EmployeePeriodAssignment`, vinculada a `employeeId`, `academicPeriodId`, `importId` con `UNIQUE(employeeId, periodYear, periodMonth, staffType)`): todas las columnas monetarias del Excel (`sueldoClasificacion`, `sueldoSistema`, `sueldoPlantel`, todas las primas incluso las en `0.00`, deducciones `SSO`/`RPE`/`FAOV` en Bs., totales bruto/neto, `hasSystemDiscrepancy`, `discrepancyDetails` JSONB, `cargoCodeAtPeriod`, `educationLevelAtPeriod`) protegidas estrictamente con **`{ select: false }` + `@ApiHideProperty()`**
+- [x] **3D.2 — Servicio de Importación `.xls` Real (SheetJS directo, sin `.csv`):**
+  - [x] Leer `.xls` directo en `ExcelUploadService` (evitando corrupción UTF-8/BOM del `.csv` manual), omitir y contar filas `VACANTE` / `V-0`, usar estrictamente `Fecha de ingreso al Plantel`
+  - [x] **Resiliencia operativa:** no auto-desactivar usuarios ausentes del lote (evitar bajas falsas al subir una sola nómina); sobrescribir solo datos vigentes (`fullName`, `sexo`, `religion`, `academicTitleCode`, `postgraduateLevel`) y versionar asignación anual + snapshot mensual atómicamente en `dataSource.transaction`
+  - [x] **Auto-descubrimiento + Discrepancias:** ante códigos desconocidos de `Cargo`/`Título`/`Nivel`, auto-crear fila en `avec_catalogs` con `isVerified: false` y devolver advertencias no bloqueantes junto al detalle de discrepancias `Plantel vs. SISTEMA`
+  - [x] Deprecar datos/endpoints de prueba (`D-05` `seedActivities`, `D-18` mocks) y actualizar cobertura de tests unitarios + integración
 
 #### Slice 3E: Alertas Administrativas (Campanita) y Limpieza de Prototipo
 - [ ] **3E.1 — Endpoint `GET /notifications/admin-alerts`:**
