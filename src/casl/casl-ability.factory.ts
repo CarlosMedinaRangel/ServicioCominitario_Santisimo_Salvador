@@ -51,6 +51,7 @@ export type AppSubjectName =
   | 'Employee'
   | 'AcademicPeriod'
   | 'AvecCatalog'
+  | 'InstitutionSettings'
   | 'Document'
   | 'User'
   | 'Seed';
@@ -92,7 +93,14 @@ export class CaslAbilityFactory {
 
     // ── Privilegios administrativos (admin y super-admin por herencia) ────────
     if (isAdminRoleList(roles)) {
-      can('manage', ['Employee', 'AcademicPeriod', 'AvecCatalog', 'Document', 'Seed']);
+      can('manage', [
+        'Employee',
+        'AcademicPeriod',
+        'AvecCatalog',
+        'InstitutionSettings',
+        'Document',
+        'Seed',
+      ]);
       can(['create', 'read', 'update', 'updateRole'], 'User');
 
       // Ningún usuario (incluido admin) puede degradar sus propios roles por HTTP

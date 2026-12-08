@@ -16,6 +16,7 @@ import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 
 import { AcademicPeriodsModule } from './academic-periods/academic-periods.module';
 import { AvecCatalogsModule } from './avec-catalogs/avec-catalogs.module';
+import { InstitutionSettingsModule } from './institution-settings/institution-settings.module';
 import { CaslModule } from './casl/casl.module';
 
 @Module({
@@ -50,6 +51,8 @@ import { CaslModule } from './casl/casl.module';
     AcademicPeriodsModule,
 
     AvecCatalogsModule,
+
+    InstitutionSettingsModule,
 
     CaslModule,
 
