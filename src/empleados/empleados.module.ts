@@ -20,6 +20,7 @@ import { EmployeeRepository } from './repositories/employee.repository';
 import { EmployeePeriodAssignmentRepository } from './repositories/employee-period-assignment.repository';
 import { EmployeeUpsertService } from './services/employee-upsert.service';
 import { InstitutionSettingsModule } from 'src/institution-settings/institution-settings.module';
+import { AvecCatalogsModule } from 'src/avec-catalogs/avec-catalogs.module';
 
 @Module({
   controllers: [EmpleadosController],
@@ -46,6 +47,7 @@ import { InstitutionSettingsModule } from 'src/institution-settings/institution-
     CloudinaryModule,
     PrinterModule,
     InstitutionSettingsModule,
+    AvecCatalogsModule,
     forwardRef(() => DocumentsModule),
   ],
   exports: [
