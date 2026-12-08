@@ -56,6 +56,7 @@ describe('CaslAbilityFactory (RBAC + ABAC Policies)', () => {
     const ability = factory.createForUser(admin);
 
     expect(ability.can('manage', 'AcademicPeriod')).toBe(true);
+    expect(ability.can('manage', 'InstitutionSettings')).toBe(true);
     expect(ability.can('manage', 'Employee')).toBe(true);
     expect(ability.can('manage', 'Document')).toBe(true);
     expect(ability.can('manage', 'Seed')).toBe(true);

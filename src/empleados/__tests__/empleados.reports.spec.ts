@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ConstanciaService } from '../services/constancia.service';
+import { InstitutionSettingsService } from '../../institution-settings/institution-settings.service';
+import { CANONICAL_INSTITUTION_SETTINGS } from '../../institution-settings/data/institution-settings.canonical';
 import { Employee } from '../entities/employee.entity';
 import { User } from '../../auth/entities/auth.entity';
 import { PrinterService } from '../../printer/printer.service';
@@ -356,6 +358,59 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
             text: expect.not.stringContaining('null'),
           }),
         ]),
+      }),
+    );
+  });
+
+  it('should resolve signatories and institution name from InstitutionSettingsService when configured', async () => {
+    const module = await createEmpleadosServiceTestModule({
+      employeeRepo: mockEmployeeRepo,
+      printerService: mockPrinterService,
+      documentsService: mockDocumentsService,
+      cryptoService: mockCryptoService,
+      activityService: mockActivityService,
+      institutionSettingsService: {
+        getSettingsOptional: jest.fn().mockResolvedValue({
+          ...CANONICAL_INSTITUTION_SETTINGS,
+          signer1Prefix: 'MSc.',
+          signer1: {
+            userId: 'a0000000-0000-4000-8000-000000000006',
+            fullName: 'Carmen Tivisare Labrador Prada',
+            cedula: 'V-5448720',
+            position: 'Directora',
+          },
+          signer2Prefix: 'MSc. Pbro.',
+          signer2: {
+            userId: 'a0000000-0000-4000-8000-000000000007',
+            fullName: 'Gustavo A. Roa Ramírez',
+            cedula: 'V-13587900',
+            position: 'Rector Administrativo',
+          },
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      },
+    });
+    const wiredService = module.constanciaService;
+
+    const mockEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente',
+      user: createMockUser({ id: MOCK_UUID, fullName: 'Mario Silva' }),
+    });
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValueOnce(mockEmployee);
+
+    await wiredService.ConstanciaEmpleadoByID(MOCK_UUID);
+
+    expect(mockDocumentsService.issueDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          empresa: CANONICAL_INSTITUTION_SETTINGS.institutionName,
+          firmantes: [
+            'MSc. Carmen Tivisare Labrador Prada (Directora)',
+            'MSc. Pbro. Gustavo A. Roa Ramírez (Rector Administrativo)',
+          ],
+        }),
       }),
     );
   });

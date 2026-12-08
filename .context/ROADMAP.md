@@ -167,12 +167,12 @@
 - [x] **3B.2 — Servicio y Controlador CRUD `/avec-catalogs` (Admin):**
   - [x] Endpoints `GET` (con filtros por `catalogType` / `isVerified`), `POST`, `PATCH /:id` (editar etiquetas M/F y marcar `isVerified = true`) y `DELETE /:id` bloqueado si el código está referenciado en asignaciones/snapshots activos; suite `.spec.ts` + `.http.spec.ts`
 
-#### Slice 3C: Configuración Institucional en BD (`InstitutionSettings` CRUD)
-- [ ] **3C.1 — Entidad Singleton `InstitutionSettings` y Migración de `D-17`:**
-  - [ ] Centralizar en BD todo el membrete/pie editable del plantel (nombre legal, convenio MPPE–AVEC, código plantel `PD01022023`, código AVEC `230032`, RIF `J-09004532-5`, dirección, teléfonos, email, ciudad) + política `salarySourcePolicy` (`PLANTEL` | `SISTEMA`) + `foodBenefitAmount` (o por `EmployeeType`)
-  - [ ] Guardar Firmante 1 (Directora) y Firmante 2 (Rector Administrativo / Padre) con `prefixTitle`, `fullName`, `cedula`, `position` (resolviendo así los firmantes ausentes en `nomina-dd` y permitiendo autocompletar desde un empleado existente o ingreso manual de fallback)
-- [ ] **3C.2 — Endpoints `GET /institution-settings` y `PATCH /institution-settings` (Admin):**
-  - [ ] Seed inicial idempotente con los datos reales de 2023/2026 y reemplazo del fallback quemado en `ConstanciaService.resolveInstitutionalSignatories`
+#### Slice 3C (Completado): Configuración Institucional en BD (`InstitutionSettings` CRUD)
+- [x] **3C.1 — Entidad Singleton `InstitutionSettings` y Migración de `D-17`:**
+  - [x] Centralizar en BD todo el membrete/pie editable del plantel (nombre legal, convenio MPPE–AVEC, código plantel `PD01022023`, código AVEC `230032`, RIF `J-09004532-5`, dirección, teléfonos, email, ciudad) + política `salarySourcePolicy` (`PLANTEL` | `SISTEMA`) + `foodBenefitDocente` / `foodBenefitAdministrativo` / `foodBenefitObrero`
+  - [x] Vincular Firmante 1 (Directora) y Firmante 2 (Rector Administrativo / Padre) por relación directa `@ManyToOne` a `Employee` (`signer1EmployeeUserId`, `signer2EmployeeUserId` + `signer1Prefix` / `signer2Prefix`), evitando duplicar nombre/cédula/cargo y filtrando candidatos por políticas CASL (`GET /institution-settings/signer-candidates`)
+- [x] **3C.2 — Endpoints `GET /institution-settings` y `PATCH /institution-settings` (Admin):**
+  - [x] Seed inicial idempotente con los datos reales de 2023/2026 y reemplazo del fallback quemado en `ConstanciaService.resolveInstitutionalSignatories`
 
 #### Slice 3D: Tablas de Nómina Mensual (`PayrollImport` & `PayrollSnapshot`) e Importador `.xls` Real
 - [ ] **3D.1 — Entidades y Repositorios de Nómina Mensual:**

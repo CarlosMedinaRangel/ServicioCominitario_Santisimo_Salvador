@@ -19,6 +19,7 @@ import { ActivityService } from './activity-service/activity-service.service';
 import { EmployeeRepository } from './repositories/employee.repository';
 import { EmployeePeriodAssignmentRepository } from './repositories/employee-period-assignment.repository';
 import { EmployeeUpsertService } from './services/employee-upsert.service';
+import { InstitutionSettingsModule } from 'src/institution-settings/institution-settings.module';
 
 @Module({
   controllers: [EmpleadosController],
@@ -44,6 +45,7 @@ import { EmployeeUpsertService } from './services/employee-upsert.service';
     forwardRef(() => AcademicPeriodsModule),
     CloudinaryModule,
     PrinterModule,
+    InstitutionSettingsModule,
     forwardRef(() => DocumentsModule),
   ],
   exports: [

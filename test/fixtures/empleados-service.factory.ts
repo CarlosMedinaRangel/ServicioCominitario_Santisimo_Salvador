@@ -17,6 +17,7 @@ import { EmployeeUpsertService } from '../../src/empleados/services/employee-ups
 import { AcademicPeriodsService } from '../../src/academic-periods/academic-periods.service';
 import { EmployeePeriodAssignment } from '../../src/empleados/entities/employee-period-assignment.entity';
 import { AcademicPeriod } from '../../src/academic-periods/entities/academic-period.entity';
+import { InstitutionSettingsService } from '../../src/institution-settings/institution-settings.service';
 import { MockType } from './user.fixture';
 
 export interface EmpleadosMocks {
@@ -33,6 +34,7 @@ export interface EmpleadosMocks {
   dataSource: MockType<DataSource>;
   activityService: MockType<ActivityService>;
   academicPeriodsService: MockType<AcademicPeriodsService>;
+  institutionSettingsService?: MockType<InstitutionSettingsService>;
 }
 
 /**
@@ -74,7 +76,7 @@ export async function createEmpleadosServiceTestModule(
       create: jest.fn((dto) => dto),
       save: jest.fn((entity) => Promise.resolve(entity)),
     },
-    academicPeriodRepo: overrides.academicPeriodRepo ?? {
+      academicPeriodRepo: overrides.academicPeriodRepo ?? {
       findOne: jest.fn().mockResolvedValue({
         id: 'period-active-id',
         label: 'Septiembre 2026 - Julio 2027',
@@ -82,6 +84,9 @@ export async function createEmpleadosServiceTestModule(
         endDate: new Date('2027-07-31T00:00:00.000Z'),
         isActive: true,
       }),
+    },
+    institutionSettingsService: overrides.institutionSettingsService ?? {
+      getSettingsOptional: jest.fn().mockResolvedValue(null),
     },
     scheduleRepo: overrides.scheduleRepo ?? {
       find: jest.fn(),
@@ -210,6 +215,10 @@ export async function createEmpleadosServiceTestModule(
       {
         provide: AcademicPeriodsService,
         useValue: mocks.academicPeriodsService,
+      },
+      {
+        provide: InstitutionSettingsService,
+        useValue: mocks.institutionSettingsService,
       },
     ],
   }).compile();

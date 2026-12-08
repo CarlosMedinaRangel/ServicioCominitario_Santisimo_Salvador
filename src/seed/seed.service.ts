@@ -11,9 +11,11 @@ import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
 import { AvecCatalog } from '../avec-catalogs/entities/avec-catalog.entity';
+import { InstitutionSettings } from '../institution-settings/entities/institution-settings.entity';
 
 import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
 import { AvecCatalogSeeder } from './seeders/avec-catalog.seeder';
+import { InstitutionSettingsSeeder } from './seeders/institution-settings.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
 import { ActivitySeeder } from './seeders/activity.seeder';
@@ -40,9 +42,12 @@ export class SeedService {
     private readonly docVerificationRepository: Repository<DocumentVerification>,
     @InjectRepository(AvecCatalog)
     private readonly avecCatalogRepository: Repository<AvecCatalog>,
+    @InjectRepository(InstitutionSettings)
+    private readonly institutionSettingsRepository: Repository<InstitutionSettings>,
     private readonly configService: ConfigService,
     private readonly academicPeriodSeeder: AcademicPeriodSeeder,
     private readonly avecCatalogSeeder: AvecCatalogSeeder,
+    private readonly institutionSettingsSeeder: InstitutionSettingsSeeder,
     private readonly userSeeder: UserSeeder,
     private readonly employeeSeeder: EmployeeSeeder,
     private readonly activitySeeder: ActivitySeeder,
@@ -64,6 +69,10 @@ export class SeedService {
     const avecCatalogs = await this.avecCatalogSeeder.run();
     const users = await this.userSeeder.run();
     const employees = await this.employeeSeeder.run(users, periods);
+    const institutionSettings = await this.institutionSettingsSeeder.run({
+      director: users.sussy,
+      rector: users.ronald,
+    });
     const activities = await this.activitySeeder.run(employees);
     const documents = await this.documentSeeder.run(users, employees);
 
@@ -71,6 +80,7 @@ export class SeedService {
       message: 'Database seeded successfully',
       academicPeriodsCount: 2,
       avecCatalogsCount: avecCatalogs.count,
+      institutionSettingsCount: institutionSettings.count,
       usersCount: 1 + 6 + users.bulk.length,
       employeesCount: 6 + employees.bulk.length,
       activitiesCount: activities.activitiesCount,
@@ -85,6 +95,9 @@ export class SeedService {
     await this.groupRepository.query('DELETE FROM groups');
     await this.scheduleRepository.query('DELETE FROM schedules');
     await this.assignmentRepository.query('DELETE FROM employee_period_assignments');
+    await this.institutionSettingsRepository.query(
+      'DELETE FROM institution_settings',
+    );
     await this.employeeRepository.query('DELETE FROM employees');
     await this.academicPeriodRepository.query('DELETE FROM academic_periods');
     await this.avecCatalogRepository.query('DELETE FROM avec_catalogs');
