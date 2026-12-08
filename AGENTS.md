@@ -81,12 +81,13 @@
 | Never use blacklist/delete destructuring for responses | Use strict allowlist projection mappers (e.g. toSafeUser) |
 | Never create new files when existing ones can be extended | Extend existing patterns unless new module is required |
 
-**PowerShell commands:**
+**PowerShell commands (PowerShell 5.1 — NEVER chain with `&&` or `||`; use `;` or `if ($?)`):**
 ```powershell
-bun run dev              # Dev server
+bun run dev                       # Dev server
 bunx eslint "src/**/*.ts" --fix   # Lint
-bun test                 # Tests
-bun run build            # Build
+bunx tsc --noEmit                 # Typecheck
+bun run test                      # Tests (BypassSandbox: true on Windows)
+bun run build                     # Build
 ```
 
 ---
@@ -130,15 +131,17 @@ src/[module]/
 ### Service Rules
 - Use custom repository classes extending `Repository<Entity>` — not raw TypeORM `Repository`.
 - Async crypto only: `await bcrypt.hash(password, 10)`. Never `bcrypt.hashSync` in request paths.
-- Security allowlist: Never return entities directly via destructuring (`const { password, ...rest } = user`). Always map through a strict allowlist projection (e.g., `toSafeUser`) so newly added entity columns never leak to clients.
+- Security allowlist & SQL `select`: Never return entities directly via destructuring (`const { password, ...rest } = user`). Always map through a strict allowlist projection (e.g., `toSafeUser`, `toInstitutionSettingsResponse`), and use explicit `select: { ... }` on lookup/dropdown queries so unused columns never leave PostgreSQL.
+- TypeORM FK + hydrated relation safety: When updating a scalar FK UUID on an entity loaded with hydrated `@ManyToOne` relations (`merge` + `save`), clear the loaded relation property (`delete merged.relation`) before `save()` so TypeORM does not overwrite the new FK UUID with the stale hydrated object.
 - Target ~200 lines per service. Hard limit 400 lines with justification comment.
 - Split into `src/[module]/services/` when exceeded.
 - Error handling: NestJS exceptions only (`BadRequestException`, `UnauthorizedException`).
 - Logging: NestJS `Logger` service, not `console.log`.
 
-### Controller Rules
-- Every mutation needs `@Auth()` for authentication.
-- Admin-only routes: `@Auth(ValidRoles.admin)` or `@RoleProtected(ValidRoles.admin)`. In particular, account creation (`POST /auth/register`), user listing/roles, and system maintenance endpoints MUST be admin-only — only authentication (`login`, `logout`) is public.
+### Controller & CASL Rules
+- Every protected route MUST use `@Authorize((ability) => ability.can(...))` (`PoliciesGuard` + `CaslAbilityFactory`). Legacy `@Auth()`, `@RoleProtected()`, and `UserRoleGuard` are retired.
+- Role-to-permission mapping (`admin`, `super-admin`, `user`) lives ONLY inside `CaslAbilityFactory` (and `UpdateUserRolesDto` for role assignment validation). Never use `'super-user'` and never scatter role-string helpers like `hasAdminAccess` across services or guards.
+- Admin-only routes: Protect via `ability.can('manage', '<Subject>')` or `ability.can('create', 'User')`. Account creation (`POST /auth/register`), user listing/roles, `AvecCatalog`, `InstitutionSettings`, and system maintenance endpoints MUST be admin-only — only authentication (`login`, `logout`) is public.
 - DTOs with class-validator: `whitelist: true`, `forbidNonWhitelisted: true`.
 - Action-based `@Post()` endpoints (`login`, `logout`, `verify`) MUST explicitly declare `@HttpCode(HttpStatus.OK)`. By default, NestJS returns `201 Created` for POST, which violates the OpenAPI `@ApiResponse({ status: 200 })` contract.
 - Swagger decorators on all endpoints. Never declare raw TypeORM entities (especially `User` or entities referencing `User`) in `@ApiResponse({ type: ... })` or nested Response DTO properties — always reference safe projection DTOs such as `SafeUserResponseDto`, `UserGovernanceResponseDto`, or `EmployeeResponseDto`.
@@ -172,11 +175,11 @@ src/[module]/
      - Security invariants: JWT tokens stripped from response bodies, `HttpOnly`, `Path=/`, and `SameSite=Strict` cookie headers verified.
      - Execution of action endpoints returning exact status codes (`200 OK` vs `201 Created`).
 - **Zero Double-Cast Hacks ("Type Lies")**:
-  - Never use `X as unknown as Y` or `X as any` in tests or domain entities.
+  - Never use `X as unknown as Y` or `X as any` in tests or domain entities. Use `Test.createTestingModule` DI wiring instead of manual `new Service(repo as Repository)`.
   - In fixtures, bind mock data with `satisfies EntityData<T>`. When an engineer alters an entity (adds/modifies/deletes a column), TypeScript compilation MUST fail in the fixture immediately, preventing test data drift.
 - Priority: crypto service → documents service → auth service → employees service.
 - Mock external services (Cloudinary, Cloudflare Turnstile API) in unit and integration tests.
-- Always run tests with `bun run test` via PowerShell (`BypassSandbox: true` due to Windows filesystem handle requirements).
+- Always run `bunx tsc --noEmit; if ($?) { bun run test }` via PowerShell (`BypassSandbox: true` due to Windows filesystem handle requirements).
 
 ---
 
@@ -185,8 +188,12 @@ src/[module]/
 ```
 Format: <type>(<scope>): <description>
 Types: feat | fix | chore | refactor | docs | test | style
-Scopes: auth | documents | crypto | api | employees | seed | config | deps
+Scopes: auth | documents | crypto | api | employees | seed | config | deps | casl | academic-periods | avec-catalogs | institution-settings
 ```
+
+Branch & Merge Workflow per Milestone/Slice:
+- Branch from `develop`: `git checkout -b feat/slice-<id>-<slug>`
+- Group logical commits (`feat`, `refactor`, `docs`), then merge cleanly: `git checkout develop; git merge --no-ff feat/slice-<id>-<slug>` and delete the feature branch (`git branch -d`).
 
 Examples:
 ```
@@ -196,7 +203,7 @@ refactor(employees): split ConstanciaEmpleadoByID into dedicated service
 ```
 
 ### Multi-Repo Coordination
-- When changing API endpoints: update frontend `services/api.ts` in same PR.
+- When changing API endpoints: update frontend `src/api/[entity].api.ts` in same PR.
 - When changing Zod schemas: update backend DTOs in same PR.
 - When adding document types: sync backend enum + frontend schemas.
 
@@ -206,7 +213,7 @@ refactor(employees): split ConstanciaEmpleadoByID into dedicated service
 
 | Backend Change | Frontend Update Required |
 |----------------|-------------------------|
-| New API endpoint | Add to `services/api.ts` typed objects |
+| New API endpoint | Add to `src/api/[entity].api.ts` typed objects |
 | Changed DTO validation | Update Zod schema in `src/schemas/` |
 | New document type | Update frontend DocumentType constants |
 | Changed auth flow | Verify cookie/CORS config |
