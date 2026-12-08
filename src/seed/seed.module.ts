@@ -12,9 +12,11 @@ import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
 import { DocumentVerification } from '../documents/entities/document-verification.entity';
 import { AvecCatalog } from '../avec-catalogs/entities/avec-catalog.entity';
+import { InstitutionSettings } from '../institution-settings/entities/institution-settings.entity';
 
 import { AcademicPeriodSeeder } from './seeders/academic-period.seeder';
 import { AvecCatalogSeeder } from './seeders/avec-catalog.seeder';
+import { InstitutionSettingsSeeder } from './seeders/institution-settings.seeder';
 import { UserSeeder } from './seeders/user.seeder';
 import { EmployeeSeeder } from './seeders/employee.seeder';
 import { ScheduleSeeder } from './seeders/schedule.seeder';
@@ -33,6 +35,7 @@ import { DocumentSeeder } from './seeders/document.seeder';
       User,
       DocumentVerification,
       AvecCatalog,
+      InstitutionSettings,
     ]),
     ConfigModule,
   ],
@@ -41,6 +44,7 @@ import { DocumentSeeder } from './seeders/document.seeder';
     SeedService,
     AcademicPeriodSeeder,
     AvecCatalogSeeder,
+    InstitutionSettingsSeeder,
     UserSeeder,
     EmployeeSeeder,
     ScheduleSeeder,

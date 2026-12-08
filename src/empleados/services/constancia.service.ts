@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,6 +20,7 @@ import {
 } from 'src/documents/entities/document-verification.entity';
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
+import { InstitutionSettingsService } from 'src/institution-settings/institution-settings.service';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
 
@@ -43,6 +45,8 @@ export class ConstanciaService {
     private readonly cryptoService: CryptoService,
     private readonly activityService: ActivityService,
     private readonly academicPeriodsService: AcademicPeriodsService,
+    @Optional()
+    private readonly institutionSettingsService?: InstitutionSettingsService,
   ) {}
 
   private async findEmployee(id: string): Promise<Employee> {
@@ -85,19 +89,76 @@ export class ConstanciaService {
     return employee;
   }
 
+  private formatSignerName(prefix: string, fullName: string): string {
+    const cleanPrefix = prefix.trim();
+    const cleanName = fullName.trim();
+    if (!cleanPrefix) return cleanName;
+    if (cleanName.toLowerCase().startsWith(cleanPrefix.toLowerCase())) {
+      return cleanName;
+    }
+    return `${cleanPrefix} ${cleanName}`;
+  }
+
   private async resolveInstitutionalSignatories(
     activePeriodId?: string,
   ): Promise<{
     director: { name: string; position: string };
     rector: { name: string; position: string };
+    institutionName: string;
   }> {
+    const settings =
+      await this.institutionSettingsService?.getSettingsOptional();
+
     const fallback = {
       director: { name: 'Prof. Sussy Margarita Morales', position: 'Directora' },
       rector: { name: 'Lcdo. Ronald Medina', position: 'Rector Administrativo' },
+      institutionName: 'U.E. Colegio Santísimo Salvador',
     };
 
+    const institutionName = settings?.institutionName || fallback.institutionName;
+
+    if (settings?.signer1 && settings?.signer2) {
+      return {
+        director: {
+          name: this.formatSignerName(
+            settings.signer1Prefix,
+            settings.signer1.fullName,
+          ),
+          position: settings.signer1.position || fallback.director.position,
+        },
+        rector: {
+          name: this.formatSignerName(
+            settings.signer2Prefix,
+            settings.signer2.fullName,
+          ),
+          position: settings.signer2.position || fallback.rector.position,
+        },
+        institutionName,
+      };
+    }
+
     if (typeof this.employeeRepository.find !== 'function') {
-      return fallback;
+      return {
+        director: settings?.signer1
+          ? {
+              name: this.formatSignerName(
+                settings.signer1Prefix,
+                settings.signer1.fullName,
+              ),
+              position: settings.signer1.position || fallback.director.position,
+            }
+          : fallback.director,
+        rector: settings?.signer2
+          ? {
+              name: this.formatSignerName(
+                settings.signer2Prefix,
+                settings.signer2.fullName,
+              ),
+              position: settings.signer2.position || fallback.rector.position,
+            }
+          : fallback.rector,
+        institutionName,
+      };
     }
 
     const candidates =
@@ -121,12 +182,29 @@ export class ConstanciaService {
     );
 
     return {
-      director: directorEmp
-        ? { name: directorEmp.user!.fullName, position: directorEmp.position }
-        : fallback.director,
-      rector: rectorEmp
-        ? { name: rectorEmp.user!.fullName, position: rectorEmp.position }
-        : fallback.rector,
+      director: settings?.signer1
+        ? {
+            name: this.formatSignerName(
+              settings.signer1Prefix,
+              settings.signer1.fullName,
+            ),
+            position: settings.signer1.position || fallback.director.position,
+          }
+        : directorEmp
+          ? { name: directorEmp.user!.fullName, position: directorEmp.position }
+          : fallback.director,
+      rector: settings?.signer2
+        ? {
+            name: this.formatSignerName(
+              settings.signer2Prefix,
+              settings.signer2.fullName,
+            ),
+            position: settings.signer2.position || fallback.rector.position,
+          }
+        : rectorEmp
+          ? { name: rectorEmp.user!.fullName, position: rectorEmp.position }
+          : fallback.rector,
+      institutionName,
     };
   }
 
@@ -139,15 +217,14 @@ export class ConstanciaService {
     const employee = await this.findEmployee(id);
     const empView = toEmployeeResponse(employee, activePeriod?.id);
     const user = employee.user!;
-    const { director, rector } = await this.resolveInstitutionalSignatories(
-      activePeriod?.id,
-    );
+    const { director, rector, institutionName } =
+      await this.resolveInstitutionalSignatories(activePeriod?.id);
 
     const employerName = director.name;
     const employerPosition = director.position;
     const secondarySignerName = rector.name;
     const secondarySignerPosition = rector.position;
-    const employerCompany = 'U.E. Colegio Santísimo Salvador';
+    const employerCompany = institutionName;
     const issuedBySummary = `${employerName} (${employerPosition}) / ${rector.name} (${rector.position})`;
 
     let docRecordId: string;
