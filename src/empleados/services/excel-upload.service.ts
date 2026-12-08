@@ -1,22 +1,40 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional, BadRequestException } from '@nestjs/common';
 import { subject } from '@casl/ability';
-import { DataSource } from 'typeorm';
-import { EmployeeType } from '../entities/employee-period-assignment.entity';
-import { EmployeeUpsertService } from './employee-upsert.service';
-import { User } from 'src/auth/entities/auth.entity';
-import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
+import { DataSource, EntityManager } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
+import { AcademicPeriod } from 'src/academic-periods/entities/academic-period.entity';
+import { User } from 'src/auth/entities/auth.entity';
+import {
+  AvecCatalog,
+  AvecCatalogType,
+} from 'src/avec-catalogs/entities/avec-catalog.entity';
+import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
+import { PayrollImport } from 'src/payroll/entities/payroll-import.entity';
+import { PayrollSnapshot } from 'src/payroll/entities/payroll-snapshot.entity';
+import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import {
   extractRowData,
   formatCedulaLookupCandidates,
   formatCedulaValue,
-  formatDateValue,
+  isVacancyRow,
   normalizeTime,
   parseDateValueOrNull,
+  resolveAvecAutoMapping,
+  splitAvecFullName,
+  UploadDiscrepancyWarning,
   UploadError,
   UploadResult,
 } from '../utils/excel-parser.util';
+import { buildPayrollSnapshotData } from '../utils/payroll-snapshot-builder.util';
+import { EmployeeUpsertService } from './employee-upsert.service';
+
+export interface ExcelUploadOptions {
+  periodYear?: number;
+  periodMonth?: number;
+  staffType?: EmployeeType;
+  uploadedByUserId?: string;
+}
 
 class UploadRollbackException extends Error {
   constructor() {
@@ -31,12 +49,77 @@ export class ExcelUploadService {
     private readonly employeeUpsertService: EmployeeUpsertService,
     @Optional()
     private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
-  ) { }
+  ) {}
+
+  private async resolvePeriodForMonth(
+    manager: EntityManager,
+    periodYear?: number,
+    periodMonth?: number,
+    strictMonthMatch = false,
+  ): Promise<AcademicPeriod> {
+    if (!strictMonthMatch || !periodYear || !periodMonth) {
+      return this.employeeUpsertService.resolveTargetPeriod(manager);
+    }
+
+    const periods = await manager.find(AcademicPeriod);
+    const monthStart = Date.UTC(periodYear, periodMonth - 1, 1);
+    const monthEnd = Date.UTC(periodYear, periodMonth, 0, 23, 59, 59, 999);
+
+    const match = periods.find((p) => {
+      const start = new Date(p.startDate).getTime();
+      const end = new Date(p.endDate).getTime();
+      return start <= monthEnd && end >= monthStart;
+    });
+
+    if (!match) {
+      throw new BadRequestException(
+        `No existe un período escolar creado que cubra ${String(periodMonth).padStart(2, '0')}/${periodYear}. Créalo primero en Períodos Escolares.`,
+      );
+    }
+    return match;
+  }
+
+  private async ensureAvecCatalogCode(
+    manager: EntityManager,
+    catalogType: AvecCatalogType,
+    rawCode: unknown,
+    seenKeys: Set<string>,
+    newCodesDetected: string[],
+  ): Promise<string | null> {
+    const code = String(rawCode ?? '').trim().toUpperCase();
+    if (!code) return null;
+
+    const cacheKey = `${catalogType}:${code}`;
+    if (seenKeys.has(cacheKey)) return code;
+    seenKeys.add(cacheKey);
+
+    const repo = manager.getRepository(AvecCatalog);
+    if (!repo) return code;
+
+    const existing = await repo.findOne({
+      where: { catalogType, code },
+    });
+    if (!existing) {
+      const created = repo.create({
+        catalogType,
+        code,
+        staffTypeScope: null,
+        scopeKey: 'GLOBAL',
+        labelMale: code,
+        labelFemale: code,
+        isVerified: false,
+      });
+      await repo.save(created);
+      newCodesDetected.push(cacheKey);
+    }
+    return code;
+  }
 
   async uploadFile(
     file: Express.Multer.File,
     mapping: Record<string, number>,
     academicPeriodId?: string,
+    options?: ExcelUploadOptions,
   ): Promise<UploadResult> {
     const workbook = XLSX.read(file.buffer, {
       type: 'buffer',
@@ -49,28 +132,79 @@ export class ExcelUploadService {
       header: 1,
     }) as unknown[][];
 
+    const headerRow = jsonData[0] ?? [];
+    const effectiveMapping = resolveAvecAutoMapping(headerRow, mapping);
+
     const rows = jsonData
       .slice(1)
       .filter((r) =>
         r.some((cell) => cell !== undefined && cell !== null && cell !== ''),
       );
 
+    const now = new Date();
+    const periodYear = options?.periodYear ?? now.getUTCFullYear();
+    const periodMonth = options?.periodMonth ?? now.getUTCMonth() + 1;
+    const defaultStaffType = options?.staffType ?? EmployeeType.DOCENTE;
+
     let created = 0;
     let updated = 0;
+    let skippedVacancies = 0;
+    let discrepancyWarningsCount = 0;
+    let importId: string | undefined;
+    const discrepancies: UploadDiscrepancyWarning[] = [];
+    const newCodesDetected: string[] = [];
+    const seenCatalogKeys = new Set<string>();
     const errors: UploadError[] = [];
 
     try {
       await this.dataSource.transaction(async (manager) => {
         const userRepo = manager.getRepository(User);
+        const payrollImportRepo = manager.getRepository(PayrollImport);
+        const payrollSnapshotRepo = manager.getRepository(PayrollSnapshot);
+
+        const resolvedPeriod = academicPeriodId
+          ? await this.employeeUpsertService.resolveTargetPeriod(
+              manager,
+              academicPeriodId,
+            )
+          : await this.resolvePeriodForMonth(
+              manager,
+              options?.periodYear,
+              options?.periodMonth,
+              Boolean(options?.uploadedByUserId),
+            );
+
+        let importRecord: PayrollImport | null = null;
+        if (options?.uploadedByUserId && payrollImportRepo) {
+          importRecord = await payrollImportRepo.save(
+            payrollImportRepo.create({
+              periodYear,
+              periodMonth,
+              academicPeriodId: resolvedPeriod.id,
+              staffType: defaultStaffType,
+              filename: file.originalname,
+              totalRowsProcessed: 0,
+              skippedVacancies: 0,
+              discrepancyWarningsCount: 0,
+              newCodesDetected: [],
+              uploadedByUserId: options.uploadedByUserId,
+            }),
+          );
+          importId = importRecord.id;
+        }
 
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
           const rowNum = i + 2;
 
           try {
-            const data = extractRowData(row, mapping);
+            const data = extractRowData(row, effectiveMapping);
 
-            // El upload identifica empleados por cédula (o email si lo incluyeron)
+            if (isVacancyRow(data.cedula, data.fullName ?? data.name)) {
+              skippedVacancies++;
+              continue;
+            }
+
             if (!data.email && !data.cedula) {
               errors.push({
                 row: rowNum,
@@ -80,16 +214,27 @@ export class ExcelUploadService {
               continue;
             }
 
-            // ── Buscar o crear usuario ────────────────────────────────────────────
-            let user: User | null = null;
+            const rawFullName = String(data.fullName || data.name || '').trim();
+            const resolvedFullName = rawFullName
+              ? splitAvecFullName(rawFullName).fullName
+              : '';
+            const rawSexo = String(data.sexo ?? '').trim().toUpperCase();
+            const resolvedSexo =
+              rawSexo === 'M' || rawSexo === 'F' ? rawSexo : undefined;
+            const canonicalCedula = data.cedula
+              ? formatCedulaValue(String(data.cedula))
+              : undefined;
 
+            let user: User | null = null;
             if (data.email) {
               user = await userRepo.findOneBy({
                 email: String(data.email).toLowerCase().trim(),
               });
             }
             if (!user && data.cedula) {
-              const candidates = formatCedulaLookupCandidates(String(data.cedula));
+              const candidates = formatCedulaLookupCandidates(
+                String(data.cedula),
+              );
               for (const candidate of candidates) {
                 user = await userRepo.findOneBy({ cedula: candidate });
                 if (user) break;
@@ -110,32 +255,42 @@ export class ExcelUploadService {
                 );
               }
               const userUpdates: Partial<User> = {};
-              if (data.fullName) userUpdates.fullName = String(data.fullName);
-              if (data.email)
+              if (resolvedFullName) userUpdates.fullName = resolvedFullName;
+              if (data.email) {
                 userUpdates.email = String(data.email).toLowerCase().trim();
-              if (data.cedula) {
-                userUpdates.cedula = formatCedulaValue(String(data.cedula));
               }
-              if (data.telefono)
+              if (canonicalCedula) userUpdates.cedula = canonicalCedula;
+              if (resolvedSexo) userUpdates.sexo = resolvedSexo;
+              if (data.telefono) {
                 userUpdates.telefono = String(data.telefono).replace(/\D/g, '');
+              }
               user = await userRepo.save({ ...user, ...userUpdates });
             } else {
+              const cedulaDigits =
+                (canonicalCedula || String(data.cedula || '0')).replace(
+                  /\D/g,
+                  '',
+                ) || '0';
               const password = data.password
                 ? String(data.password)
-                : `${String(data.cedula || 'Default')}123!`;
+                : `SantisimoSalvador-${cedulaDigits}-123!`;
               const hashedPassword = await bcrypt.hash(password, 10);
               const draftUser = userRepo.create({
-                email: String(data.email || `${String(data.cedula)}@santisimo.edu`).toLowerCase().trim(),
+                email: String(
+                  data.email || `${cedulaDigits}-santisimoemail@gmail.com`,
+                )
+                  .toLowerCase()
+                  .trim(),
                 password: hashedPassword,
-                fullName: String(data.fullName || data.name || 'Sin Nombre'),
+                fullName: resolvedFullName || 'Sin Nombre',
                 roles: ['user'],
                 isActive: true,
+                ...(resolvedSexo ? { sexo: resolvedSexo } : {}),
               });
-              if (data.cedula) {
-                draftUser.cedula = formatCedulaValue(String(data.cedula));
-              }
-              if (data.telefono)
+              if (canonicalCedula) draftUser.cedula = canonicalCedula;
+              if (data.telefono) {
                 draftUser.telefono = String(data.telefono).replace(/\D/g, '');
+              }
               user = await userRepo.save(draftUser);
             }
 
@@ -143,15 +298,17 @@ export class ExcelUploadService {
               throw new Error('No se pudo resolver el usuario de la fila');
             }
 
-            // ── Buscar o crear empleado y asignación de período vía dominio compartido ─
-            const parsedStartDate = (() => {
-              const dateStr = parseDateValueOrNull(data.start_date);
-              const parsed = dateStr
-                ? new Date(`${dateStr}T00:00:00.000Z`)
-                : new Date();
-              return isNaN(parsed.getTime()) ? new Date() : parsed;
-            })();
+            const officialDateStr =
+              parseDateValueOrNull(data.hireDateOfficial) ??
+              parseDateValueOrNull(data.start_date);
+            const parsedStartDate = officialDateStr
+              ? new Date(`${officialDateStr}T00:00:00.000Z`)
+              : new Date();
+            const safeStartDate = isNaN(parsedStartDate.getTime())
+              ? new Date()
+              : parsedStartDate;
 
+            const hireDateAvecStr = parseDateValueOrNull(data.hireDateAvec);
             const rawType = data.employeeType
               ? String(data.employeeType).trim().toUpperCase()
               : undefined;
@@ -160,9 +317,31 @@ export class ExcelUploadService {
               rawType === EmployeeType.OBRERO ||
               rawType === EmployeeType.DOCENTE
                 ? rawType
-                : undefined;
+                : defaultStaffType;
 
-            const { createdEmployee } =
+            const cargoCode = await this.ensureAvecCatalogCode(
+              manager,
+              AvecCatalogType.CARGO,
+              data.position,
+              seenCatalogKeys,
+              newCodesDetected,
+            );
+            const academicTitleCode = await this.ensureAvecCatalogCode(
+              manager,
+              AvecCatalogType.TITULO,
+              data.academicTitleCode,
+              seenCatalogKeys,
+              newCodesDetected,
+            );
+            const educationLevelCode = await this.ensureAvecCatalogCode(
+              manager,
+              AvecCatalogType.NIVEL_EDUCATIVO,
+              data.educationLevelCode,
+              seenCatalogKeys,
+              newCodesDetected,
+            );
+
+            const { createdEmployee, employee } =
               await this.employeeUpsertService.upsertWithPeriodAssignment(
                 manager,
                 {
@@ -171,10 +350,37 @@ export class ExcelUploadService {
                     academicPeriodId ||
                     (data.academicPeriodId
                       ? String(data.academicPeriodId)
-                      : undefined),
-                  start_date: parsedStartDate,
+                      : resolvedPeriod.id),
+                  start_date: safeStartDate,
+                  hireDateOfficial: officialDateStr
+                    ? safeStartDate
+                    : undefined,
+                  hireDateAvec: hireDateAvecStr
+                    ? new Date(`${hireDateAvecStr}T00:00:00.000Z`)
+                    : undefined,
+                  religion: data.religion
+                    ? String(data.religion).trim()
+                    : undefined,
+                  academicTitleCode: academicTitleCode ?? undefined,
+                  postgraduateLevel: data.postgraduateLevel
+                    ? String(data.postgraduateLevel).trim()
+                    : undefined,
                   employeeType: resolvedType,
-                  position: data.position ? String(data.position) : 'General',
+                  position: data.position
+                    ? String(data.position).trim()
+                    : 'General',
+                  cargoCode: cargoCode ?? undefined,
+                  educationLevelCode: educationLevelCode ?? undefined,
+                  categorySystem:
+                    data.categorySystem !== undefined &&
+                    data.categorySystem !== ''
+                      ? String(data.categorySystem).trim()
+                      : undefined,
+                  categorySchool:
+                    data.categorySchool !== undefined &&
+                    data.categorySchool !== ''
+                      ? String(data.categorySchool).trim()
+                      : undefined,
                   weeklyHours:
                     data.weeklyHours !== undefined && data.weeklyHours !== ''
                       ? Number(data.weeklyHours)
@@ -196,6 +402,45 @@ export class ExcelUploadService {
                 },
               );
 
+            if (importRecord && payrollSnapshotRepo) {
+              const snapshotData = buildPayrollSnapshotData(data);
+              const existingSnapshot = await payrollSnapshotRepo.findOne({
+                where: {
+                  employeeId: employee.userId,
+                  periodYear,
+                  periodMonth,
+                  staffType: resolvedType,
+                },
+              });
+
+              const snapshotEntity = payrollSnapshotRepo.create({
+                ...(existingSnapshot ? { id: existingSnapshot.id } : {}),
+                importId: importRecord.id,
+                employeeId: employee.userId,
+                academicPeriodId: resolvedPeriod.id,
+                periodYear,
+                periodMonth,
+                staffType: resolvedType,
+                cargoCodeAtPeriod: cargoCode,
+                educationLevelAtPeriod: educationLevelCode,
+                ...snapshotData,
+              });
+              await payrollSnapshotRepo.save(snapshotEntity);
+
+              if (
+                snapshotData.hasSystemDiscrepancy &&
+                snapshotData.discrepancyDetails
+              ) {
+                discrepancyWarningsCount++;
+                discrepancies.push({
+                  row: rowNum,
+                  cedula: user.cedula ?? '',
+                  fullName: user.fullName,
+                  details: snapshotData.discrepancyDetails,
+                });
+              }
+            }
+
             if (createdEmployee) {
               created++;
             } else {
@@ -212,16 +457,27 @@ export class ExcelUploadService {
           }
         }
 
-        // Si se encontraron errores durante el procesamiento de filas,
-        // revertir la transacción atómicamente para garantizar que no
-        // quede un estado de base de datos parcialmente modificado.
         if (errors.length > 0) {
           throw new UploadRollbackException();
+        }
+
+        if (importRecord && payrollImportRepo) {
+          importRecord.totalRowsProcessed = created + updated;
+          importRecord.skippedVacancies = skippedVacancies;
+          importRecord.discrepancyWarningsCount = discrepancyWarningsCount;
+          importRecord.newCodesDetected = newCodesDetected;
+          await payrollImportRepo.save(importRecord);
         }
       });
     } catch (error: unknown) {
       if (error instanceof UploadRollbackException) {
-        return { success: false, created: 0, updated: 0, errors, fileName: file.originalname };
+        return {
+          success: false,
+          created: 0,
+          updated: 0,
+          errors,
+          fileName: file.originalname,
+        };
       }
       const message =
         error instanceof Error
@@ -232,9 +488,29 @@ export class ExcelUploadService {
         field: 'transaction',
         message,
       });
-      return { success: false, created: 0, updated: 0, errors, fileName: file.originalname };
+      return {
+        success: false,
+        created: 0,
+        updated: 0,
+        errors,
+        fileName: file.originalname,
+      };
     }
 
-    return { success: errors.length === 0, created, updated, errors, fileName: file.originalname };
+    return {
+      success: errors.length === 0,
+      created,
+      updated,
+      errors,
+      fileName: file.originalname,
+      ...(importId ? { importId } : {}),
+      periodYear,
+      periodMonth,
+      staffType: defaultStaffType,
+      skippedVacancies,
+      discrepancyWarningsCount,
+      discrepancies,
+      newCodesDetected,
+    };
   }
 }

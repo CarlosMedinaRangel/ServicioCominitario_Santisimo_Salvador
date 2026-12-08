@@ -6,12 +6,31 @@ export interface UploadError {
   message: string;
 }
 
+export interface UploadDiscrepancyWarning {
+  row: number;
+  cedula: string;
+  fullName: string;
+  details: Array<{
+    field: string;
+    plantelValue: number;
+    systemValue: number;
+  }>;
+}
+
 export interface UploadResult {
   success: boolean;
   created: number;
   updated: number;
   errors: UploadError[];
   fileName?: string;
+  importId?: string;
+  periodYear?: number;
+  periodMonth?: number;
+  staffType?: string;
+  skippedVacancies?: number;
+  discrepancyWarningsCount?: number;
+  discrepancies?: UploadDiscrepancyWarning[];
+  newCodesDetected?: string[];
 }
 
 /**
@@ -174,4 +193,112 @@ export function formatCedulaLookupCandidates(value: string): string[] {
   if (!canonical) return [];
   const compact = canonical.replace(/-/g, '');
   return Array.from(new Set([compact, canonical]));
+}
+
+const AVEC_HEADER_TO_FIELD: Record<string, string> = {
+  'apellidos y nombres': 'fullName',
+  'identificación': 'cedula',
+  'identificacion': 'cedula',
+  'sexo': 'sexo',
+  'religión': 'religion',
+  'religion': 'religion',
+  'fecha de ingreso al plantel': 'hireDateOfficial',
+  'fecha de ingreso en centros avec': 'hireDateAvec',
+  'título': 'academicTitleCode',
+  'titulo': 'academicTitleCode',
+  'postgrado': 'postgraduateLevel',
+  'categoría sistema': 'categorySystem',
+  'categoria sistema': 'categorySystem',
+  'categoría plantel': 'categorySchool',
+  'categoria plantel': 'categorySchool',
+  'nivel educativo': 'educationLevelCode',
+  'cargo': 'position',
+  'horas semanales': 'weeklyHours',
+  'horas dedicación': 'dedicationHours',
+  'horas dedicacion': 'dedicationHours',
+  'sueldo según clasificación': 'sueldoClasificacion',
+  'sueldo segun clasificacion': 'sueldoClasificacion',
+  'sueldo sistema': 'sueldoSistema',
+  'sueldo plantel': 'sueldoPlantel',
+  'prima antigüedad': 'primaAntiguedad',
+  'prima antiguedad': 'primaAntiguedad',
+  'prima antigüedad según sistema': 'primaAntiguedadSistema',
+  'prima antiguedad segun sistema': 'primaAntiguedadSistema',
+  'prima ejercicio docente': 'primaEjercicioDocente',
+  'prima ejercicio docente según sistema': 'primaEjercicioDocenteSistema',
+  'prima ejercicio docente segun sistema': 'primaEjercicioDocenteSistema',
+  'prima geográfica': 'primaGeografica',
+  'prima geografica': 'primaGeografica',
+  'prima geográfica según sistema': 'primaGeograficaSistema',
+  'prima geografica segun sistema': 'primaGeograficaSistema',
+  'prima compensación académica': 'primaCompensacionAcademica',
+  'prima compensacion academica': 'primaCompensacionAcademica',
+  'prima compensación académica según sistema': 'primaCompensacionAcademicaSistema',
+  'prima compensacion academica segun sistema': 'primaCompensacionAcademicaSistema',
+  'cantidad de hijos': 'childrenCount',
+  'prima por hijo': 'primaPorHijo',
+  'prima por hijo según sistema': 'primaPorHijoSistema',
+  'prima por hijo segun sistema': 'primaPorHijoSistema',
+  'prima asistencial': 'primaAsistencial',
+  'prima compensatoria': 'primaCompensatoria',
+  'prima educación especial': 'primaEducacionEspecial',
+  'prima educacion especial': 'primaEducacionEspecial',
+  'prima educación técnica': 'primaEducacionTecnica',
+  'prima educacion tecnica': 'primaEducacionTecnica',
+  'prima jerarquica': 'primaJerarquica',
+  'prima jerárquica': 'primaJerarquica',
+  'prima nocturno': 'primaNocturno',
+  'porcentaje sso': 'deductionSso',
+  'porcentaje rpe': 'deductionRpe',
+  'porcentaje faov': 'deductionFaov',
+};
+
+/**
+ * Construye automáticamente el mapa de columnas AVEC a partir de las cabeceras del Excel.
+ */
+export function resolveAvecAutoMapping(
+  headers: unknown[],
+  explicitMapping?: Record<string, number>,
+): Record<string, number> {
+  const autoMapping: Record<string, number> = {};
+  headers.forEach((rawHeader, index) => {
+    const normalized = String(rawHeader ?? '')
+      .trim()
+      .toLowerCase();
+    const field = AVEC_HEADER_TO_FIELD[normalized];
+    if (field && autoMapping[field] === undefined) {
+      autoMapping[field] = index;
+    }
+  });
+  return { ...autoMapping, ...(explicitMapping ?? {}) };
+}
+
+/**
+ * Detecta filas vacantes oficiales (`V-0` o `VACANTE` en apellidos/nombres).
+ */
+export function isVacancyRow(rawCedula: unknown, rawName: unknown): boolean {
+  const cedula = String(rawCedula ?? '').trim().toUpperCase();
+  const name = String(rawName ?? '').trim().toUpperCase();
+  if (cedula === 'V-0' || cedula === 'V0' || cedula === '0') return true;
+  return name.includes('VACANTE');
+}
+
+/**
+ * Convierte montos numéricos crudos o texto a número redondeado a 2 decimales.
+ */
+export function parseNumericAmount(value: unknown): number {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+  }
+  const cleaned = String(value).trim().replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  const normalized =
+    cleaned.includes(',') && cleaned.includes('.')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned.includes(',')
+        ? cleaned.replace(',', '.')
+        : cleaned;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
 }

@@ -25,6 +25,7 @@ import { ExcelUploadService } from './services/excel-upload.service';
 import { CreateEmpleadoDto } from './dto/create-empleado.dto';
 import { UpdateEmpleadoDto } from './dto/update-empleado.dto';
 import { EmployeeResponseDto } from './dto/employee-response.dto';
+import { EmployeeType } from './entities/employee-period-assignment.entity';
 import type { Response } from 'express';
 import {
   ApiOperation,
@@ -179,22 +180,72 @@ export class EmpleadosController {
         .build({ fileIsRequired: true }),
     )
     file: Express.Multer.File,
-    @Body('mapping') mappingRaw: string,
+    @Body('mapping') mappingRaw?: string,
     @Body('academicPeriodId') academicPeriodId?: string,
+    @Body('periodYear') periodYearRaw?: string,
+    @Body('periodMonth') periodMonthRaw?: string,
+    @Body('staffType') staffTypeRaw?: string,
+    @GetUser() user?: User,
   ) {
-    let mapping: Record<string, number>;
-    try {
-      const parsed = JSON.parse(mappingRaw);
-      mapping = {} as Record<string, number>;
-      for (const [key, val] of Object.entries(parsed)) {
-        mapping[key] = Number(val);
+    let mapping: Record<string, number> = {};
+    if (mappingRaw) {
+      try {
+        const parsed = JSON.parse(mappingRaw);
+        for (const [key, val] of Object.entries(parsed)) {
+          mapping[key] = Number(val);
+        }
+      } catch {
+        throw new BadRequestException(
+          'El campo "mapping" debe ser un JSON válido',
+        );
       }
-    } catch {
+    }
+
+    const periodYear = periodYearRaw ? Number(periodYearRaw) : undefined;
+    if (
+      periodYear !== undefined &&
+      (!Number.isInteger(periodYear) || periodYear < 2000 || periodYear > 2100)
+    ) {
+      throw new BadRequestException('El campo "periodYear" es inválido.');
+    }
+
+    const periodMonth = periodMonthRaw ? Number(periodMonthRaw) : undefined;
+    if (
+      periodMonth !== undefined &&
+      (!Number.isInteger(periodMonth) || periodMonth < 1 || periodMonth > 12)
+    ) {
+      throw new BadRequestException('El campo "periodMonth" debe estar entre 1 y 12.');
+    }
+
+    const normalizedStaff = staffTypeRaw?.trim().toUpperCase();
+    let staffType: EmployeeType | undefined;
+    if (normalizedStaff === EmployeeType.DOCENTE) {
+      staffType = EmployeeType.DOCENTE;
+    } else if (normalizedStaff === EmployeeType.ADMINISTRATIVO) {
+      staffType = EmployeeType.ADMINISTRATIVO;
+    } else if (normalizedStaff === EmployeeType.OBRERO) {
+      staffType = EmployeeType.OBRERO;
+    }
+    if (staffTypeRaw && !staffType) {
       throw new BadRequestException(
-        'El campo "mapping" debe ser un JSON válido',
+        'El campo "staffType" debe ser DOCENTE, ADMINISTRATIVO u OBRERO.',
       );
     }
-    return this.excelUploadService.uploadFile(file, mapping, academicPeriodId);
+
+    const hasPayrollOptions =
+      periodYear !== undefined ||
+      periodMonth !== undefined ||
+      staffType !== undefined ||
+      Boolean(user?.id);
+
+    return hasPayrollOptions
+      ? this.excelUploadService.uploadFile(file, mapping, academicPeriodId, {
+          periodYear,
+          periodMonth,
+          staffType,
+          uploadedByUserId: user?.id,
+        })
+      : this.excelUploadService.uploadFile(file, mapping, academicPeriodId);
   }
 
   @Patch('me')
