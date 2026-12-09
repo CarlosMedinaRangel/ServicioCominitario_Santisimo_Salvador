@@ -19,6 +19,7 @@ import { AcademicPeriodsModule } from './academic-periods/academic-periods.modul
 import { AvecCatalogsModule } from './avec-catalogs/avec-catalogs.module';
 import { InstitutionSettingsModule } from './institution-settings/institution-settings.module';
 import { PayrollModule } from './payroll/payroll.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { CaslModule } from './casl/casl.module';
 
 @Module({
@@ -57,6 +58,8 @@ import { CaslModule } from './casl/casl.module';
     InstitutionSettingsModule,
 
     PayrollModule,
+
+    NotificationsModule,
 
     CaslModule,
 
