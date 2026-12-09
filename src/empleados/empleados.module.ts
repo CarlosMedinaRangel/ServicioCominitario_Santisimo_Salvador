@@ -21,6 +21,7 @@ import { EmployeePeriodAssignmentRepository } from './repositories/employee-peri
 import { EmployeeUpsertService } from './services/employee-upsert.service';
 import { InstitutionSettingsModule } from 'src/institution-settings/institution-settings.module';
 import { AvecCatalogsModule } from 'src/avec-catalogs/avec-catalogs.module';
+import { PayrollModule } from 'src/payroll/payroll.module';
 
 @Module({
   controllers: [EmpleadosController],
@@ -48,6 +49,7 @@ import { AvecCatalogsModule } from 'src/avec-catalogs/avec-catalogs.module';
     PrinterModule,
     InstitutionSettingsModule,
     AvecCatalogsModule,
+    PayrollModule,
     forwardRef(() => DocumentsModule),
   ],
   exports: [
