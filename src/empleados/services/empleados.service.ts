@@ -281,17 +281,32 @@ export class EmpleadosService {
       toEmployeeResponse(employee, academicPeriodId),
     ]);
 
-    const digitalIdToken = this.cryptoService.encryptPayload(
-      {
-        employeeId: view.userId,
-        userId: view.user!.id,
-        cedula: view.user!.cedula || '',
-        fullName: view.user!.fullName,
-        cargo: view.position,
-        issuedAt: new Date().toISOString(),
-      },
-      'EDID',
-    );
+    let digitalIdToken: string | null = employee.digitalIdToken ?? null;
+    if (!digitalIdToken && typeof this.employeeRepository.findOne === 'function') {
+      const tokenRow = await this.employeeRepository.findOne({
+        where: { userId: employee.userId },
+        select: { userId: true, digitalIdToken: true },
+      });
+      digitalIdToken = tokenRow?.digitalIdToken ?? null;
+    }
+
+    if (!digitalIdToken) {
+      digitalIdToken = this.cryptoService.encryptPayload(
+        {
+          employeeId: view.userId,
+          userId: view.user!.id,
+          cedula: view.user!.cedula || '',
+          fullName: view.user!.fullName,
+          issuedAt: new Date().toISOString(),
+        },
+        'EDID',
+      );
+      if (typeof this.employeeRepository.update === 'function') {
+        await this.employeeRepository.update(employee.userId, {
+          digitalIdToken,
+        });
+      }
+    }
 
     return {
       ...view,

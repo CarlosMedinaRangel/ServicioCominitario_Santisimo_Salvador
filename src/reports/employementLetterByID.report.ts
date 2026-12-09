@@ -1,30 +1,44 @@
 import type { StyleDictionary } from 'pdfmake/build/pdfmake';
-
-import { TDocumentDefinitions } from 'src/interfaces/pdfmake.interface';
-import { headerSection } from './sections/header.section';
+import { Content, TDocumentDefinitions } from 'src/interfaces/pdfmake.interface';
+import { headerSection, InstitutionalHeaderData } from './sections/header.section';
+import { footerSection, InstitutionalFooterData } from './sections/footer.section';
+import { signaturesSection } from './sections/signatures.section';
+import {
+  salaryBreakdownSection,
+  SalaryBreakdownData,
+  SalaryLineItem,
+} from './sections/salary-breakdown.section';
 import { DateFormatter } from 'src/helpers/date-formatter';
 import { User } from 'src/auth/entities/auth.entity';
 import { Employee } from 'src/empleados/entities/employee.entity';
-import { EmployeePeriodAssignment } from 'src/empleados/entities/employee-period-assignment.entity';
+import {
+  EmployeePeriodAssignment,
+  EmployeeType,
+} from 'src/empleados/entities/employee-period-assignment.entity';
 import { DocumentVerification } from 'src/documents/entities/document-verification.entity';
+
+export type ConstanciaSalaryLine = SalaryLineItem;
+export type ConstanciaSalaryBreakdown = SalaryBreakdownData;
+export type { InstitutionalFooterData };
 
 const styles: StyleDictionary = {
   header: {
-    fontSize: 18,
+    fontSize: 13,
     bold: true,
     alignment: 'center',
-    margin: [0, 15, 0, 25],
+    margin: [0, 8, 0, 22],
     color: '#0f172a',
   },
   body: {
     alignment: 'justify',
-    lineHeight: 1.5,
+    lineHeight: 1.45,
     fontSize: 11,
-    color: '#1e293b',
+    color: '#0f172a',
   },
   signature: {
-    fontSize: 11,
+    fontSize: 10.5,
     bold: true,
+    italics: true,
     color: '#0f172a',
   },
 };
@@ -32,15 +46,21 @@ const styles: StyleDictionary = {
 interface ReportProps {
   employerName: string;
   employerPosition: string;
+  employerCedula?: string | null;
   secondarySignerName?: string;
   secondarySignerPosition?: string;
+  secondarySignerCedula?: string | null;
   employeeName: User['fullName'];
   employeeCedula: NonNullable<User['cedula']>;
   employeePosition: EmployeePeriodAssignment['position'];
+  employeeType?: EmployeeType | string;
   employeeStartDate: Employee['start_date'];
   employeeHours?: number | null;
   employeeWorkSchedule?: string | null;
   employerCompany: string;
+  institutionalHeader?: InstitutionalHeaderData;
+  institutionalFooter?: InstitutionalFooterData;
+  salaryBreakdown?: ConstanciaSalaryBreakdown | null;
   issueDate?: Date | string;
   isReused?: boolean;
   qrDataUrl?: string;
@@ -54,199 +74,134 @@ export const employementLetterReportByID = (
     employeeName,
     employeeCedula,
     employeePosition,
-    employeeHours,
+    employeeType = EmployeeType.DOCENTE,
     employeeStartDate,
-    employeeWorkSchedule,
     employerCompany,
     employerName,
     employerPosition,
+    employerCedula,
     secondarySignerName,
     secondarySignerPosition,
+    secondarySignerCedula,
+    institutionalHeader,
+    institutionalFooter,
+    salaryBreakdown,
     issueDate,
     isReused = false,
     qrDataUrl,
-    verificationId,
   } = Props;
 
   const targetDate = issueDate ? new Date(issueDate) : new Date();
   const formattedIssueDate = DateFormatter.getDDMMMMYYYY(targetDate);
-  const formattedCedula = DateFormatter.formatCedulaHyphen(employeeCedula);
-  const documentTitle = `Constancia de Trabajo (${formattedIssueDate}) - ${employeeName} ${formattedCedula}`.trim();
+  const formattedCedulaDots = DateFormatter.formatCedulaDots(employeeCedula);
+  const formattedStartDate = DateFormatter.getDDMMYYYY(employeeStartDate);
+  const { day, month, year } = DateFormatter.getVenezuelanDayMonthYear(targetDate);
+  const city = institutionalFooter?.city || 'San Cristóbal';
 
-  const docDefinition: TDocumentDefinitions = {
+  const documentTitle =
+    `Constancia de Trabajo (${formattedIssueDate}) - ${employeeName} ${DateFormatter.formatCedulaHyphen(employeeCedula)}`.trim();
+
+  const headerData: InstitutionalHeaderData = institutionalHeader ?? {
+    institutionName: employerCompany,
+    agreementText: 'CONVENIO MPPE – AVEC',
+    plantelCode: 'PD01022023',
+    avecCode: '230032',
+    rif: 'J-09004532-5',
+  };
+
+  const signer1CedulaText = employerCedula
+    ? `, C.I. ${DateFormatter.formatCedulaDots(employerCedula)}`
+    : '';
+  const signer2CedulaText = secondarySignerCedula
+    ? `, C.I. ${DateFormatter.formatCedulaDots(secondarySignerCedula)}`
+    : '';
+
+  const isObrero = String(employeeType).toUpperCase() === EmployeeType.OBRERO;
+  const rolePhrase: Content[] = isObrero
+    ? [' y se desempeña actualmente ', { text: 'como Personal Obrero.', bold: true }]
+    : [
+        ' y se desempeña actualmente en el cargo de ',
+        { text: `${employeePosition.toUpperCase()}.`, bold: true },
+      ];
+
+  const introParagraph: Content = {
+    text:
+      secondarySignerName && secondarySignerPosition
+        ? [
+            `Quien suscribe, Director(a) de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText} y ${secondarySignerPosition} ${secondarySignerName}${signer2CedulaText} por medio de la presente hacen constar que el(la) ciudadano(a): `,
+            { text: employeeName.toUpperCase(), bold: true },
+            ', titular de la cédula de identidad ',
+            { text: `N° ${formattedCedulaDots}`, bold: true },
+            ', presta sus servicios en esta institución desde el ',
+            { text: formattedStartDate, bold: true },
+            ...rolePhrase,
+          ]
+        : [
+            `Quien suscribe, ${employerPosition} de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText}, por medio de la presente hace constar que el(la) ciudadano(a): `,
+            { text: employeeName.toUpperCase(), bold: true },
+            ', titular de la cédula de identidad ',
+            { text: `N° ${formattedCedulaDots}`, bold: true },
+            ', presta sus servicios en esta institución desde el ',
+            { text: formattedStartDate, bold: true },
+            ...rolePhrase,
+          ],
+    style: 'body',
+    margin: [0, 0, 0, 8],
+  };
+
+  const salarySection: Content[] = salaryBreakdown
+    ? salaryBreakdownSection(salaryBreakdown, {
+        showFoodBenefit: true,
+        showDeductions: false,
+      })
+    : [];
+
+  const expeditionParagraph: Content = {
+    text: `Constancia que se expide a petición de la parte interesada en la ciudad de ${city}, a los ${day} días del mes de ${month} de ${year}.`,
+    style: 'body',
+    margin: [0, 0, 0, 84],
+  };
+
+  const qrImageAbsolute: Content = qrDataUrl
+    ? {
+        image: qrDataUrl,
+        fit: [86, 86],
+        absolutePosition: { x: 263, y: 636 },
+      }
+    : '';
+
+  return {
     info: {
       title: documentTitle,
       author: employerCompany,
-      subject: `Constancia de Trabajo para ${employeeName} (${formattedCedula})`,
+      subject: `Constancia de Trabajo para ${employeeName} (${DateFormatter.formatCedulaHyphen(employeeCedula)})`,
       keywords: `${isReused ? 'reused' : 'issued'}|${targetDate.toISOString()}`,
     },
     pageSize: 'LETTER',
-    pageMargins: [50, 45, 50, 45],
-    styles: styles,
+    pageMargins: [55, 104, 55, 58],
+    styles,
 
     header: headerSection({
       showLogo: true,
-      ShowDate: true,
-      date: targetDate,
-      city: 'San Cristóbal',
+      ShowDate: false,
+      horizontalMargin: 48,
+      institutional: headerData,
     }),
 
     content: [
-      {
-        text: 'CONSTANCIA DE TRABAJO',
-        style: 'header',
-      },
-      {
-        text: secondarySignerName && secondarySignerPosition
-          ? [
-              'Quienes suscriben, ',
-              { text: employerName, bold: true },
-              ` (${employerPosition}) y `,
-              { text: secondarySignerName, bold: true },
-              ` (${secondarySignerPosition}) de ${employerCompany}, por medio de la presente certifican que `,
-              { text: employeeName, bold: true },
-              ', titular de la cédula de identidad Nº ',
-              { text: employeeCedula, bold: true },
-              ', labora en nuestra institución desde el ',
-              { text: DateFormatter.getDateOnlyDDMMMMYYYY(employeeStartDate), bold: true },
-              ', desempeñando el cargo de ',
-              { text: employeePosition, bold: true },
-              '.',
-            ]
-          : [
-              'Yo, ',
-              { text: employerName, bold: true },
-              `, en mi calidad de ${employerPosition} de ${employerCompany}, por medio de la presente certifico que `,
-              { text: employeeName, bold: true },
-              ', titular de la cédula de identidad Nº ',
-              { text: employeeCedula, bold: true },
-              ', labora en nuestra institución desde el ',
-              { text: DateFormatter.getDateOnlyDDMMMMYYYY(employeeStartDate), bold: true },
-              ', desempeñando el cargo de ',
-              { text: employeePosition, bold: true },
-              '.',
-            ],
-        style: 'body',
-        margin: [0, 0, 0, 20],
-      },
-      {
-        text: (() => {
-          const hasHours =
-            employeeHours !== null &&
-            employeeHours !== undefined &&
-            Number(employeeHours) > 0;
-          const hasSchedule =
-            typeof employeeWorkSchedule === 'string' &&
-            employeeWorkSchedule.trim().length > 0;
-          if (hasHours && hasSchedule) {
-            return `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, con un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
-          }
-          if (hasHours) {
-            return `La jornada laboral del Sr./Sra. ${employeeName} es de ${employeeHours} horas semanales, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
-          }
-          if (hasSchedule) {
-            return `La jornada laboral del Sr./Sra. ${employeeName} se cumple en un horario de ${employeeWorkSchedule}, cumpliendo a cabalidad con las políticas y procedimientos establecidos por la institución.`;
-          }
-          return `El/La Sr./Sra. ${employeeName} cumple a cabalidad con su jornada laboral y las políticas y procedimientos establecidos por la institución.`;
-        })(),
-        style: 'body',
-        margin: [0, 0, 0, 20],
-      },
-      {
-        text: `Esta constancia se expide a solicitud de la parte interesada para los fines que considere convenientes.`,
-        style: 'body',
-        margin: [0, 0, 0, 10],
-      },
-      {
-        text: 'Atentamente,',
-        style: 'signature',
-        margin: [0, 4, 0, 145],
-      },
-      secondarySignerName && secondarySignerPosition
-        ? {
-            columns: [
-              {
-                width: '45%',
-                stack: [
-                  {
-                    canvas: [
-                      { type: 'line', x1: 0, y1: 0, x2: 195, y2: 0, lineWidth: 0.8, lineColor: '#334155' },
-                    ],
-                    margin: [0, 0, 0, 5],
-                  },
-                  { text: employerName, style: 'signature', fontSize: 10 },
-                  { text: employerPosition, fontSize: 9, italics: true, color: '#334155' },
-                  { text: employerCompany, fontSize: 8, color: '#475569' },
-                ],
-              },
-              { width: '10%', text: '' },
-              {
-                width: '45%',
-                stack: [
-                  {
-                    canvas: [
-                      { type: 'line', x1: 0, y1: 0, x2: 195, y2: 0, lineWidth: 0.8, lineColor: '#334155' },
-                    ],
-                    margin: [0, 0, 0, 5],
-                  },
-                  { text: secondarySignerName, style: 'signature', fontSize: 10 },
-                  { text: secondarySignerPosition, fontSize: 9, italics: true, color: '#334155' },
-                  { text: employerCompany, fontSize: 8, color: '#475569' },
-                ],
-              },
-            ],
-            margin: [0, 0, 0, 18],
-          }
-        : {
-            stack: [
-              {
-                canvas: [
-                  { type: 'line', x1: 0, y1: 0, x2: 200, y2: 0, lineWidth: 0.8, lineColor: '#334155' },
-                ],
-                margin: [0, 0, 0, 5],
-              },
-              { text: employerName, style: 'signature' },
-              { text: employerPosition, fontSize: 10, italics: true, color: '#334155' },
-              { text: employerCompany, fontSize: 10, color: '#334155' },
-            ],
-            margin: [0, 0, 0, 18],
-          },
-      qrDataUrl
-        ? {
-            alignment: 'center',
-            margin: [0, 6, 0, 0],
-            stack: [
-              {
-                image: qrDataUrl,
-                width: 138,
-                height: 138,
-                alignment: 'center',
-              },
-              {
-                text: 'SELLO DIGITAL OFICIAL',
-                fontSize: 8,
-                bold: true,
-                alignment: 'center',
-                margin: [0, 5, 0, 2],
-                color: '#1e293b',
-              },
-              {
-                text: 'Escanear para verificar autenticidad',
-                fontSize: 7,
-                italics: true,
-                alignment: 'center',
-                color: '#475569',
-              },
-            ],
-          }
-        : {
-            text: `Emitido el ${formattedIssueDate}`,
-            fontSize: 9,
-            color: '#64748b',
-            alignment: 'center',
-          },
+      { text: 'CONSTANCIA DE TRABAJO', style: 'header' },
+      introParagraph,
+      ...salarySection,
+      expeditionParagraph,
+      signaturesSection({
+        employerName,
+        employerPosition,
+        secondarySignerName,
+        secondarySignerPosition,
+      }),
+      qrImageAbsolute,
     ],
-  };
 
-  return docDefinition;
+    footer: footerSection(institutionalFooter),
+  };
 };

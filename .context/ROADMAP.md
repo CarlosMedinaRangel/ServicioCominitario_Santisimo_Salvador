@@ -192,16 +192,16 @@
 
 ### Phase 4: Document Templates 1-to-1 & Payment Receipts
 
-#### Slice 4A: Constancia de Trabajo 1-a-1 (`modelo de constancia de trabajo.pdf`)
-- [ ] **4A.1 — Membrete, Pie y Tipografía Exacta en `pdfmake`:**
-  - [ ] Integrar ambos logos oficiales (`LogoSantisimoSalvador` izquierda + logo `AVEC` derecha) y leer todos los datos del encabezado/pie desde `InstitutionSettings` en [header.section.ts](file:///c:/Users/Pob/Desktop/Pob/Unet/Informatica%208%20(8vo%20Semestre)/Servicio%20Comunitario/ServicioCominitario_Santisimo_Salvador/src/reports/sections/header.section.ts)
-- [ ] **4A.2 — Plantilla por `EmployeeType`, Desglose Salarial y Reglas de Bloqueo:**
-  - [ ] Implementar las 3 redacciones verificadas en el PDF: `DOCENTE` / `ADMINISTRATIVO` (*"en el cargo de [CARGO_SEGÚN_SEXO]"*) y `OBRERO` (*"como Personal Obrero"*), con negritas exactas en nombre, `N°` + C.I., fecha de ingreso al plantel, cargo y Beneficio de Alimentación
-  - [ ] Renderizar tabla tabular sin bordes (`Sueldo Base Mensual`, primas `> 0.00` omitiendo ceros y deducciones `SSO`/`RPE`/`FAOV`, `Total`, y `Beneficio de Alimentación`) con formato venezolano (`Bs. 1.000,00`) tomado del `PayrollSnapshot` correspondiente y `salarySourcePolicy`
-  - [ ] Bloquear emisión si `cargo.isVerified === false` o si faltan datos obligatorios en `InstitutionSettings`; congelar payload completo (montos, cargo, firmantes) en `DocumentVerification.metadata`, depurar campos mostrados en QR/verificación (etiqueta `Año Escolar`, omitir UUIDs internos como `academicPeriodId`) y mantener firmas paralelas + sello QR `SS-DOC:v1:...`
-  - [ ] Carnet Digital Permanente (`SS-EDID:v1:...`): persistir un único sello QR estable por empleado con solo identidad inmutable (`employeeId`, `userId`, `cedula`, `fullName`, fecha emisión) sin cifrar el cargo mutable ni rotar el IV en cada consulta, resolviendo cargo y estatus activo en vivo desde PostgreSQL al verificar (para poder imprimir/plastificar el carnet una sola vez mientras siga activo). **Recordatorio QA:** al modificar el formato del Carnet/ID, recordar al usuario probar la lectura QR desde el túnel de Cloudflare con la cámara real del teléfono.
-- [ ] **4A.3 — Pruebas Unitarias e Integración de Emisión y Verificación QR:**
-  - [ ] Verificar los 3 tipos (`OBRERO`, `DOCENTE`, `ADMINISTRATIVO`), etiquetas dinámicas de primas y validación QR con datos reales
+#### Slice 4A (Completado): Constancia de Trabajo 1-a-1 (`modelo de constancia de trabajo.pdf`)
+- [x] **4A.1 — Membrete, Pie y Tipografía Exacta en `pdfmake`:**
+  - [x] Integrar ambos logos oficiales (`LogoSantisimoSalvador` izquierda + logo `AVEC` derecha) y leer todos los datos del encabezado/pie desde `InstitutionSettings` en [header.section.ts](file:///c:/Users/Pob/Desktop/Pob/Unet/Informatica%208%20(8vo%20Semestre)/Servicio%20Comunitario/ServicioCominitario_Santisimo_Salvador/src/reports/sections/header.section.ts)
+- [x] **4A.2 — Plantilla por `EmployeeType`, Desglose Salarial y Reglas de Bloqueo:**
+  - [x] Implementar las 3 redacciones verificadas en el PDF: `DOCENTE` / `ADMINISTRATIVO` (*"en el cargo de [CARGO_SEGÚN_SEXO]"*) y `OBRERO` (*"como Personal Obrero"*), con negritas exactas en nombre, `N°` + C.I., fecha de ingreso al plantel, cargo y Beneficio de Alimentación
+  - [x] Renderizar tabla tabular sin bordes (`Sueldo Base Mensual`, primas `> 0.00` omitiendo ceros y deducciones `SSO`/`RPE`/`FAOV`, `Total`, y `Beneficio de Alimentación`) con formato venezolano (`Bs. 1.000,00`) tomado del `PayrollSnapshot` correspondiente y `salarySourcePolicy`
+  - [x] Bloquear emisión si `cargo.isVerified === false` o si faltan datos obligatorios en `InstitutionSettings`; congelar payload completo (montos, cargo, firmantes) en `DocumentVerification.metadata`, depurar campos mostrados en QR/verificación (etiqueta `Año Escolar`, omitir UUIDs internos como `academicPeriodId`) y mantener firmas paralelas + sello QR `SS-DOC:v1:...`
+  - [x] Carnet Digital Permanente (`SS-EDID:v1:...`): persistir un único sello QR estable por empleado con solo identidad inmutable (`employeeId`, `userId`, `cedula`, `fullName`, fecha emisión) sin cifrar el cargo mutable ni rotar el IV en cada consulta, resolviendo cargo y estatus activo en vivo desde PostgreSQL al verificar (para poder imprimir/plastificar el carnet una sola vez mientras siga activo). **Recordatorio QA:** al modificar el formato del Carnet/ID, recordar al usuario probar la lectura QR desde el túnel de Cloudflare con la cámara real del teléfono.
+- [x] **4A.3 — Pruebas Unitarias e Integración de Emisión y Verificación QR:**
+  - [x] Verificar los 3 tipos (`OBRERO`, `DOCENTE`, `ADMINISTRATIVO`), etiquetas dinámicas de primas y validación QR con datos reales
 
 #### Slice 4B: Recibos de Pago Mensuales (`DocumentType.RECIBO_PAGO`) (Post-Constancia)
 - [ ] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**

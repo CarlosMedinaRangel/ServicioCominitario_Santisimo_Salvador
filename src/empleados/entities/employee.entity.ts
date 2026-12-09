@@ -43,6 +43,10 @@ export class Employee {
   @Column({ type: 'varchar', length: 80, nullable: true })
   postgraduateLevel?: string | null;
 
+  @ApiHideProperty()
+  @Column({ type: 'text', nullable: true, select: false })
+  digitalIdToken?: string | null;
+
   @OneToMany(
     () => EmployeePeriodAssignment,
     (assignment) => assignment.employee,

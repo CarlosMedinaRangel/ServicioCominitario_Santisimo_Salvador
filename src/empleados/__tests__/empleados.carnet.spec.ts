@@ -59,11 +59,31 @@ describe('EmpleadosService - Detail & Digital Carnet Token (Test 8)', () => {
         userId: MOCK_UUID,
         cedula: 'V-18765432',
         fullName: 'Mario Silva',
-        cargo: 'Profesor de Química',
       }),
       'EDID',
     );
     expect(result.digitalIdToken).toBe(MOCK_DIGITAL_TOKEN);
+  });
+
+  it('should reuse persisted digitalIdToken without rotating QR seal', async () => {
+    const persistedToken = 'SS-EDID:v1:persisted.immutable.token';
+    const mockEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Profesor de Química',
+      digitalIdToken: persistedToken,
+      user: createMockUser({
+        id: MOCK_UUID,
+        cedula: 'V-18765432',
+        fullName: 'Mario Silva',
+      }),
+    });
+
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(mockEmployee);
+
+    const result = await service.findOne(MOCK_UUID);
+
+    expect(mockCryptoService.encryptPayload).not.toHaveBeenCalled();
+    expect(result.digitalIdToken).toBe(persistedToken);
   });
 
   it('should find employee by cedula when ID is not a UUID', async () => {

@@ -21,7 +21,12 @@ import {
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
 import { AvecCatalogsService } from 'src/avec-catalogs/avec-catalogs.service';
+import { AvecCatalogType } from 'src/avec-catalogs/entities/avec-catalog.entity';
 import { InstitutionSettingsService } from 'src/institution-settings/institution-settings.service';
+import { SalarySourcePolicy } from 'src/institution-settings/entities/institution-settings.entity';
+import { PayrollSnapshotRepository } from 'src/payroll/repositories/payroll-snapshot.repository';
+import { ConstanciaSalaryBreakdown } from 'src/reports/employementLetterByID.report';
+import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import { toEmployeeResponse } from '../mappers/employee-response.mapper';
 import { formatCedulaLookupCandidates } from '../utils/excel-parser.util';
 
@@ -50,6 +55,8 @@ export class ConstanciaService {
     private readonly institutionSettingsService?: InstitutionSettingsService,
     @Optional()
     private readonly avecCatalogsService?: AvecCatalogsService,
+    @Optional()
+    private readonly payrollSnapshotRepository?: PayrollSnapshotRepository,
   ) {}
 
   private async findEmployee(id: string): Promise<Employee> {
@@ -105,16 +112,16 @@ export class ConstanciaService {
   private async resolveInstitutionalSignatories(
     activePeriodId?: string,
   ): Promise<{
-    director: { name: string; position: string };
-    rector: { name: string; position: string };
+    director: { name: string; position: string; cedula?: string | null };
+    rector: { name: string; position: string; cedula?: string | null };
     institutionName: string;
   }> {
     const settings =
       await this.institutionSettingsService?.getSettingsOptional();
 
     const fallback = {
-      director: { name: 'Prof. Sussy Margarita Morales', position: 'Directora' },
-      rector: { name: 'Lcdo. Ronald Medina', position: 'Rector Administrativo' },
+      director: { name: 'Prof. Sussy Margarita Morales', position: 'Directora', cedula: null as string | null },
+      rector: { name: 'Lcdo. Ronald Medina', position: 'Rector Administrativo', cedula: null as string | null },
       institutionName: 'U.E. Colegio Santísimo Salvador',
     };
 
@@ -128,6 +135,7 @@ export class ConstanciaService {
             settings.signer1.fullName,
           ),
           position: settings.signer1.position || fallback.director.position,
+          cedula: settings.signer1.cedula ?? null,
         },
         rector: {
           name: this.formatSignerName(
@@ -135,6 +143,7 @@ export class ConstanciaService {
             settings.signer2.fullName,
           ),
           position: settings.signer2.position || fallback.rector.position,
+          cedula: settings.signer2.cedula ?? null,
         },
         institutionName,
       };
@@ -211,6 +220,146 @@ export class ConstanciaService {
     };
   }
 
+  private resolveAcademicPrimeLabel(postgraduateLevel?: string | null): string {
+    const clean = String(postgraduateLevel ?? '').trim();
+    if (!clean || /^ningun/i.test(clean)) return 'Compensación Académica';
+    return clean;
+  }
+
+  private resolveFoodBenefit(
+    employeeType: EmployeeType | string | undefined,
+    settings?: Awaited<
+      ReturnType<InstitutionSettingsService['getSettingsOptional']>
+    >,
+  ): number {
+    const type = String(employeeType ?? EmployeeType.DOCENTE).toUpperCase();
+    if (!settings) {
+      return type === EmployeeType.OBRERO ? 1127 : 1000;
+    }
+    if (type === EmployeeType.OBRERO) return Number(settings.foodBenefitObrero ?? 0);
+    if (type === EmployeeType.ADMINISTRATIVO) {
+      return Number(settings.foodBenefitAdministrativo ?? 0);
+    }
+    return Number(settings.foodBenefitDocente ?? 0);
+  }
+
+  private async assertVerifiedCargoAndSettings(
+    cargoCode: string | null | undefined,
+    settings?: Awaited<
+      ReturnType<InstitutionSettingsService['getSettingsOptional']>
+    >,
+  ): Promise<void> {
+    if (settings) {
+      if (
+        !settings.institutionName?.trim() ||
+        !settings.plantelCode?.trim() ||
+        !settings.avecCode?.trim() ||
+        !settings.rif?.trim() ||
+        !settings.signer1 ||
+        !settings.signer2
+      ) {
+        throw new BadRequestException(
+          'Faltan datos institucionales o firmantes obligatorios en Configuración Institucional.',
+        );
+      }
+    }
+
+    if (cargoCode && this.avecCatalogsService) {
+      const cargos = await this.avecCatalogsService.findAll({
+        catalogType: AvecCatalogType.CARGO,
+      });
+      const normalized = cargoCode.trim().toUpperCase();
+      const match = cargos.find(
+        (c) => c.code.trim().toUpperCase() === normalized,
+      );
+      if (match && !match.isVerified) {
+        throw new BadRequestException(
+          `El cargo "${match.code}" aún no está verificado en Catálogos AVEC. Apruébalo antes de emitir constancias.`,
+        );
+      }
+    }
+  }
+
+  private async buildSalaryBreakdown(
+    employeeId: string,
+    employeeType: EmployeeType | string | undefined,
+    postgraduateLevel: string | null | undefined,
+    settings?: Awaited<
+      ReturnType<InstitutionSettingsService['getSettingsOptional']>
+    >,
+  ): Promise<ConstanciaSalaryBreakdown | null> {
+    if (!this.payrollSnapshotRepository) return null;
+    const snapshots =
+      await this.payrollSnapshotRepository.findWithFinancialsByEmployee(
+        employeeId,
+        1,
+      );
+    const snap = snapshots[0];
+    if (!snap) return null;
+
+    const useSystem = settings?.salarySourcePolicy === SalarySourcePolicy.SISTEMA;
+    const baseSalary = useSystem
+      ? Number(snap.sueldoSistema ?? 0)
+      : Number(snap.sueldoPlantel ?? 0);
+
+    const candidatePrimes = [
+      {
+        label: 'Antigüedad',
+        amount: useSystem
+          ? Number(snap.primaAntiguedadSistema ?? 0)
+          : Number(snap.primaAntiguedad ?? 0),
+      },
+      {
+        label: 'Ejercicio Docente',
+        amount: useSystem
+          ? Number(snap.primaEjercicioDocenteSistema ?? 0)
+          : Number(snap.primaEjercicioDocente ?? 0),
+      },
+      {
+        label: 'Geográfica',
+        amount: useSystem
+          ? Number(snap.primaGeograficaSistema ?? 0)
+          : Number(snap.primaGeografica ?? 0),
+      },
+      {
+        label: this.resolveAcademicPrimeLabel(postgraduateLevel),
+        amount: useSystem
+          ? Number(snap.primaCompensacionAcademicaSistema ?? 0)
+          : Number(snap.primaCompensacionAcademica ?? 0),
+      },
+      {
+        label: 'Hijos',
+        amount: useSystem
+          ? Number(snap.primaPorHijoSistema ?? 0)
+          : Number(snap.primaPorHijo ?? 0),
+      },
+      { label: 'Asistencial', amount: Number(snap.primaAsistencial ?? 0) },
+      { label: 'Compensatoria', amount: Number(snap.primaCompensatoria ?? 0) },
+      {
+        label: 'Educación Especial',
+        amount: Number(snap.primaEducacionEspecial ?? 0),
+      },
+      {
+        label: 'Educación Técnica',
+        amount: Number(snap.primaEducacionTecnica ?? 0),
+      },
+      { label: 'Jerárquica', amount: Number(snap.primaJerarquica ?? 0) },
+      { label: 'Nocturno', amount: Number(snap.primaNocturno ?? 0) },
+    ];
+
+    const primes = candidatePrimes.filter((p) => p.amount > 0);
+    const total = useSystem
+      ? Number(snap.grossTotalSystem ?? 0)
+      : Number(snap.grossTotalSchool ?? 0);
+
+    return {
+      baseSalary,
+      primes,
+      total,
+      foodBenefit: this.resolveFoodBenefit(employeeType, settings),
+    };
+  }
+
   async ConstanciaEmpleadoByID(
     id: string,
     options?: ConstanciaOptions,
@@ -227,8 +376,40 @@ export class ConstanciaService {
         empView.employeeType,
       );
     }
+    const settings =
+      await this.institutionSettingsService?.getSettingsOptional();
     const { director, rector, institutionName } =
       await this.resolveInstitutionalSignatories(activePeriod?.id);
+
+    await this.assertVerifiedCargoAndSettings(empView.cargoCode, settings);
+
+    const institutionalHeader = settings
+      ? {
+          institutionName: settings.institutionName,
+          agreementText: settings.agreementText,
+          plantelCode: settings.plantelCode,
+          avecCode: settings.avecCode,
+          rif: settings.rif,
+        }
+      : undefined;
+
+    const institutionalFooter = settings
+      ? {
+          address: settings.address,
+          phone: settings.phone,
+          telefax: settings.telefax,
+          email: settings.email,
+          city: settings.city,
+        }
+      : undefined;
+
+    let salaryBreakdown: ConstanciaSalaryBreakdown | null =
+      await this.buildSalaryBreakdown(
+        employee.userId,
+        empView.employeeType,
+        empView.postgraduateLevel,
+        settings,
+      );
 
     const employerName = director.name;
     const employerPosition = this.avecCatalogsService
@@ -293,6 +474,12 @@ export class ConstanciaService {
       );
       docRecordId = existing.id;
       isReused = true;
+      const frozenBreakdown = existing.metadata?.desgloseSalarial as
+        | ConstanciaSalaryBreakdown
+        | undefined;
+      if (frozenBreakdown) {
+        salaryBreakdown = frozenBreakdown;
+      }
     } else {
       // La Constancia de Trabajo siempre aplica al período académico vigente, no a cortes mensuales
       const activePeriodFilter =
@@ -322,6 +509,12 @@ export class ConstanciaService {
         );
         docRecordId = existing.id;
         isReused = true;
+        const frozenBreakdown = existing.metadata?.desgloseSalarial as
+          | ConstanciaSalaryBreakdown
+          | undefined;
+        if (frozenBreakdown) {
+          salaryBreakdown = frozenBreakdown;
+        }
       } else {
         // Emisión de documento nuevo cuando no existe constancia previa para el período
         const firmantes = secondarySignerName && secondarySignerPosition
@@ -353,23 +546,30 @@ export class ConstanciaService {
                 ? null
                 : options?.month || null,
             firmantes,
+            ...(salaryBreakdown ? { desgloseSalarial: salaryBreakdown } : {}),
           },
         });
         docRecordId = issued.record.id;
         qrDataUrl = issued.qrDataUrl;
-        effectiveIssueDate = issued.record.issuedAt;
+        effectiveIssueDate = new Date();
       }
     }
 
     const docDefinition = employementLetterReportByID({
       employerName,
       employerPosition,
+      employerCedula: director.cedula,
       secondarySignerName,
       secondarySignerPosition,
+      secondarySignerCedula: rector.cedula,
       employerCompany,
+      institutionalHeader,
+      institutionalFooter,
+      salaryBreakdown,
       employeeName: user.fullName,
       employeeCedula: user.cedula || 'N/A',
       employeePosition: empView.position,
+      employeeType: empView.employeeType,
       employeeStartDate: empView.start_date,
       employeeHours: empView.weeklyHours ?? empView.hours_per_day ?? null,
       employeeWorkSchedule: empView.work_schedule ?? null,
