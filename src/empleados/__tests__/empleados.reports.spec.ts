@@ -279,7 +279,7 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
     );
   });
 
-  it('should throw BadRequestException when an unimplemented documentType is requested', async () => {
+  it('should throw BadRequestException when RECIBO_PAGO is requested without a valid YYYY-MM month', async () => {
     const mockEmployee = createMockEmployee({
       userId: MOCK_UUID,
       position: 'Docente Titular',
@@ -295,9 +295,93 @@ describe('EmpleadosService - Constancias & Cryptographic QR PDF (Test 11 & 12)',
     await expect(
       service.ConstanciaEmpleadoByID(MOCK_UUID, {
         documentType: DocumentType.RECIBO_PAGO,
-        month: '2026-11',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should issue RECIBO_PAGO with PayrollSnapshot deductions and freeze mes/desgloseSalarial', async () => {
+    const receiptModule = await createEmpleadosServiceTestModule({
+      employeeRepo: mockEmployeeRepo,
+      printerService: mockPrinterService,
+      documentsService: mockDocumentsService,
+      cryptoService: mockCryptoService,
+      activityService: mockActivityService,
+      payrollSnapshotRepository: {
+        findWithFinancialsByEmployee: jest.fn().mockResolvedValue([
+          {
+            periodYear: 2026,
+            periodMonth: 11,
+            baseSalarySchool: 450.7,
+            baseSalarySystem: 450.7,
+            primaAntiguedadSchool: 135.21,
+            primaEjercicioDocenteSchool: 45.07,
+            primaGeograficaSchool: 0,
+            primaAsistencialSchool: 17.5,
+            primaEspecializacionSchool: 0,
+            primaMaestriaSchool: 0,
+            primaDoctoradoSchool: 0,
+            primaHijosSchool: 0,
+            primaDirectivoSchool: 0,
+            primaCoordinadorSchool: 0,
+            primaSecretariaSchool: 0,
+            primaObreroSchool: 0,
+            primaVigilanteSchool: 0,
+            grossTotalSchool: 648.48,
+            grossTotalSystem: 648.48,
+            deductionSso: 25.94,
+            deductionRpe: 3.24,
+            deductionFaov: 6.48,
+            netTotalSchool: 612.82,
+          },
+        ]),
+      },
+    });
+
+    const mockEmployee = createMockEmployee({
+      userId: MOCK_UUID,
+      position: 'Docente Titular',
+      user: createMockUser({
+        id: MOCK_UUID,
+        cedula: 'V-18765432',
+        fullName: 'Mario Silva',
+      }),
+    });
+    (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(mockEmployee);
+
+    await receiptModule.constanciaService.ConstanciaEmpleadoByID(MOCK_UUID, {
+      documentType: DocumentType.RECIBO_PAGO,
+      month: '2026-11',
+    });
+
+    expect(mockDocumentsService.findValidByRecipientAndPeriod).toHaveBeenCalledWith(
+      MOCK_UUID,
+      DocumentType.RECIBO_PAGO,
+      '2026-11',
+    );
+    expect(mockDocumentsService.issueDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentType: DocumentType.RECIBO_PAGO,
+        metadata: expect.objectContaining({
+          mes: '2026-11',
+          desgloseSalarial: expect.objectContaining({
+            total: 648.48,
+            netTotal: 612.82,
+            deductions: expect.arrayContaining([
+              { label: 'SSO', amount: 25.94 },
+              { label: 'RPE', amount: 3.24 },
+              { label: 'FAOV', amount: 6.48 },
+            ]),
+          }),
+        }),
+      }),
+    );
+    expect(mockPrinterService.createPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.arrayContaining([
+          expect.objectContaining({ text: 'RECIBO DE PAGO' }),
+        ]),
+      }),
+    );
   });
 
   it('should find employee when queried by E- prefixed foreign cedula without forcing V', async () => {

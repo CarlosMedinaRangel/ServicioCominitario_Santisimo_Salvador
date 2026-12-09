@@ -19,6 +19,7 @@ import {
   RecipientType,
 } from 'src/documents/entities/document-verification.entity';
 import { employementLetterReportByID } from 'src/reports/employementLetterByID.report';
+import { reciboPagoReport } from 'src/reports/reciboPago.report';
 import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.service';
 import { AvecCatalogsService } from 'src/avec-catalogs/avec-catalogs.service';
 import { AvecCatalogType } from 'src/avec-catalogs/entities/avec-catalog.entity';
@@ -287,14 +288,21 @@ export class ConstanciaService {
     settings?: Awaited<
       ReturnType<InstitutionSettingsService['getSettingsOptional']>
     >,
+    targetMonth?: { year: number; month: number },
   ): Promise<ConstanciaSalaryBreakdown | null> {
     if (!this.payrollSnapshotRepository) return null;
     const snapshots =
       await this.payrollSnapshotRepository.findWithFinancialsByEmployee(
         employeeId,
-        1,
+        targetMonth ? 24 : 1,
       );
-    const snap = snapshots[0];
+    const snap = targetMonth
+      ? snapshots.find(
+          (s) =>
+            Number(s.periodYear) === targetMonth.year &&
+            Number(s.periodMonth) === targetMonth.month,
+        )
+      : snapshots[0];
     if (!snap) return null;
 
     const useSystem = settings?.salarySourcePolicy === SalarySourcePolicy.SISTEMA;
@@ -352,11 +360,73 @@ export class ConstanciaService {
       ? Number(snap.grossTotalSystem ?? 0)
       : Number(snap.grossTotalSchool ?? 0);
 
+    const deductions = targetMonth
+      ? [
+          { label: 'SSO', amount: Number(snap.deductionSso ?? 0) },
+          { label: 'RPE', amount: Number(snap.deductionRpe ?? 0) },
+          { label: 'FAOV', amount: Number(snap.deductionFaov ?? 0) },
+        ].filter((d) => d.amount > 0)
+      : undefined;
+
+    const netTotal = targetMonth
+      ? snap.netTotalSchool != null
+        ? Number(snap.netTotalSchool)
+        : Math.max(
+            0,
+            total -
+              (deductions?.reduce((acc, item) => acc + item.amount, 0) ?? 0),
+          )
+      : undefined;
+
     return {
       baseSalary,
       primes,
       total,
       foodBenefit: this.resolveFoodBenefit(employeeType, settings),
+      ...(deductions ? { deductions } : {}),
+      ...(netTotal !== undefined ? { netTotal } : {}),
+    };
+  }
+
+  private parseReceiptMonth(rawMonth?: string | null): {
+    year: number;
+    month: number;
+    key: string;
+    label: string;
+  } {
+    const trimmed = (rawMonth ?? '').trim();
+    const match = /^(\d{4})-(\d{2})$/.exec(trimmed);
+    if (!match) {
+      throw new BadRequestException(
+        'Para generar un recibo de pago debe indicar el mes en formato YYYY-MM (ej: 2026-11).',
+      );
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    if (month < 1 || month > 12 || year < 2000 || year > 2100) {
+      throw new BadRequestException(
+        `El período "${trimmed}" no es válido para un recibo de pago.`,
+      );
+    }
+    const MONTHS_ES = [
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+    return {
+      year,
+      month,
+      key: `${match[1]}-${match[2]}`,
+      label: `${MONTHS_ES[month - 1]} ${year}`,
     };
   }
 
@@ -403,14 +473,6 @@ export class ConstanciaService {
         }
       : undefined;
 
-    let salaryBreakdown: ConstanciaSalaryBreakdown | null =
-      await this.buildSalaryBreakdown(
-        employee.userId,
-        empView.employeeType,
-        empView.postgraduateLevel,
-        settings,
-      );
-
     const employerName = director.name;
     const employerPosition = this.avecCatalogsService
       ? await this.avecCatalogsService.resolveCargoLabel(director.position)
@@ -428,15 +490,41 @@ export class ConstanciaService {
     let isReused = false;
     let effectiveDocumentType =
       options?.documentType ?? DocumentType.CONSTANCIA_TRABAJO;
+    const isReceiptRequest =
+      !options?.documentId &&
+      effectiveDocumentType === DocumentType.RECIBO_PAGO;
+    const receiptPeriod = isReceiptRequest
+      ? this.parseReceiptMonth(options?.month)
+      : null;
 
     if (
       !options?.documentId &&
-      effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO
+      effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO &&
+      effectiveDocumentType !== DocumentType.RECIBO_PAGO
     ) {
       throw new BadRequestException(
         `La generación automática en PDF para el tipo "${effectiveDocumentType}" aún no está disponible.`,
       );
     }
+
+    let salaryBreakdown: ConstanciaSalaryBreakdown | null =
+      await this.buildSalaryBreakdown(
+        employee.userId,
+        empView.employeeType,
+        empView.postgraduateLevel,
+        settings,
+        receiptPeriod
+          ? { year: receiptPeriod.year, month: receiptPeriod.month }
+          : undefined,
+      );
+
+    if (isReceiptRequest && !salaryBreakdown && receiptPeriod) {
+      throw new BadRequestException(
+        `No existe nómina importada para ${user.fullName} en el período ${receiptPeriod.label} (${receiptPeriod.key}).`,
+      );
+    }
+
+    let periodLabelForReceipt = receiptPeriod?.label ?? '';
 
     if (options?.documentId) {
       // 1. Reconstruir documento existente desde el registro criptográfico
@@ -455,10 +543,23 @@ export class ConstanciaService {
         );
       }
       effectiveDocumentType = existing.documentType;
-      if (effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO) {
+      if (
+        effectiveDocumentType !== DocumentType.CONSTANCIA_TRABAJO &&
+        effectiveDocumentType !== DocumentType.RECIBO_PAGO
+      ) {
         throw new BadRequestException(
           `La descarga automática en PDF para el tipo "${effectiveDocumentType}" aún no está disponible.`,
         );
+      }
+      const existingMeta = existing.metadata as {
+        mes?: string | null;
+      } | null;
+      if (
+        effectiveDocumentType === DocumentType.RECIBO_PAGO &&
+        existingMeta?.mes
+      ) {
+        const parsedExisting = this.parseReceiptMonth(existingMeta.mes);
+        periodLabelForReceipt = parsedExisting.label;
       }
 
       // 2. Desencriptar sello criptográfico AES-256-GCM para verificar integridad y extraer fecha inalterable
@@ -487,7 +588,7 @@ export class ConstanciaService {
       const periodFilter =
         effectiveDocumentType === DocumentType.CONSTANCIA_TRABAJO
           ? activePeriodFilter
-          : options?.month;
+          : receiptPeriod?.key ?? options?.month;
 
       // 1. Verificar si ya existe un documento VÁLIDO emitido para este empleado y período
       const existing =
@@ -544,7 +645,7 @@ export class ConstanciaService {
             mes:
               effectiveDocumentType === DocumentType.CONSTANCIA_TRABAJO
                 ? null
-                : options?.month || null,
+                : receiptPeriod?.key ?? options?.month ?? null,
             firmantes,
             ...(salaryBreakdown ? { desgloseSalarial: salaryBreakdown } : {}),
           },
@@ -555,34 +656,66 @@ export class ConstanciaService {
       }
     }
 
-    const docDefinition = employementLetterReportByID({
-      employerName,
-      employerPosition,
-      employerCedula: director.cedula,
-      secondarySignerName,
-      secondarySignerPosition,
-      secondarySignerCedula: rector.cedula,
-      employerCompany,
-      institutionalHeader,
-      institutionalFooter,
-      salaryBreakdown,
-      employeeName: user.fullName,
-      employeeCedula: user.cedula || 'N/A',
-      employeePosition: empView.position,
-      employeeType: empView.employeeType,
-      employeeStartDate: empView.start_date,
-      employeeHours: empView.weeklyHours ?? empView.hours_per_day ?? null,
-      employeeWorkSchedule: empView.work_schedule ?? null,
-      qrDataUrl,
-      verificationId: docRecordId,
-      issueDate: effectiveIssueDate,
-      isReused,
-    });
+    if (effectiveDocumentType === DocumentType.RECIBO_PAGO && !salaryBreakdown) {
+      throw new BadRequestException(
+        'No se encontró desglose salarial para emitir el recibo de pago.',
+      );
+    }
+
+    const docDefinition =
+      effectiveDocumentType === DocumentType.RECIBO_PAGO
+        ? reciboPagoReport({
+            employerName,
+            employerPosition,
+            secondarySignerName,
+            secondarySignerPosition,
+            employerCompany,
+            institutionalHeader,
+            institutionalFooter,
+            salaryBreakdown: salaryBreakdown!,
+            employeeName: user.fullName,
+            employeeCedula: user.cedula || 'N/A',
+            employeePosition: empView.position,
+            employeeType: empView.employeeType,
+            periodLabel: periodLabelForReceipt || receiptPeriod?.key || 'Mensual',
+            qrDataUrl,
+            issueDate: effectiveIssueDate,
+            isReused,
+          })
+        : employementLetterReportByID({
+            employerName,
+            employerPosition,
+            employerCedula: director.cedula,
+            secondarySignerName,
+            secondarySignerPosition,
+            secondarySignerCedula: rector.cedula,
+            employerCompany,
+            institutionalHeader,
+            institutionalFooter,
+            salaryBreakdown,
+            employeeName: user.fullName,
+            employeeCedula: user.cedula || 'N/A',
+            employeePosition: empView.position,
+            employeeType: empView.employeeType,
+            employeeStartDate: empView.start_date,
+            employeeHours: empView.weeklyHours ?? empView.hours_per_day ?? null,
+            employeeWorkSchedule: empView.work_schedule ?? null,
+            qrDataUrl,
+            verificationId: docRecordId,
+            issueDate: effectiveIssueDate,
+            isReused,
+          });
 
     const pdf = this.printerService.createPdf(docDefinition);
     void this.activityService.log(employee.userId, {
-      tipo: 'Constancia Generada',
-      descripcion: 'Constancia de trabajo',
+      tipo:
+        effectiveDocumentType === DocumentType.RECIBO_PAGO
+          ? 'Recibo de Pago Generado'
+          : 'Constancia Generada',
+      descripcion:
+        effectiveDocumentType === DocumentType.RECIBO_PAGO
+          ? `Recibo de pago (${periodLabelForReceipt || receiptPeriod?.key || 'Mensual'})`
+          : 'Constancia de trabajo',
       detalle: `Firmada por ${issuedBySummary}`,
       destacada: true,
     });

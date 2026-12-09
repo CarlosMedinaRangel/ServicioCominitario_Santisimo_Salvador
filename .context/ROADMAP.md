@@ -204,8 +204,8 @@
   - [x] Verificar los 3 tipos (`OBRERO`, `DOCENTE`, `ADMINISTRATIVO`), etiquetas dinámicas de primas y validación QR con datos reales
 
 #### Slice 4B: Recibos de Pago Mensuales (`DocumentType.RECIBO_PAGO`) (Post-Constancia)
-- [ ] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**
-  - [ ] Reutilizar `PayrollSnapshot` (incluyendo ahora asignaciones + deducciones reales `SSO`, `RPE`, `FAOV` + neto a pagar) con sello QR criptográfico
+- [x] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**
+  - [x] Reutilizar `PayrollSnapshot` (incluyendo ahora asignaciones + deducciones reales `SSO`, `RPE`, `FAOV` + neto a pagar) con sello QR criptográfico
 - [ ] **4B.2 — Verificación Final Responsive Post-Phase 4:**
   - [ ] Revisión humana final multi-resolución (móvil/tablet/laptop/desktop) tras incorporar formularios, catálogos, nómina y vistas de Phase 3–4 para confirmar que no hay regresiones visuales
 
