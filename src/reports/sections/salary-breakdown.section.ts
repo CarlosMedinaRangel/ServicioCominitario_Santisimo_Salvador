@@ -19,6 +19,7 @@ export interface SalaryBreakdownFlags {
   introText?: string;
   showFoodBenefit?: boolean;
   showDeductions?: boolean;
+  compact?: boolean;
 }
 
 export const salaryBreakdownSection = (
@@ -29,6 +30,7 @@ export const salaryBreakdownSection = (
     introText = 'Y percibe unas asignaciones de:',
     showFoodBenefit = true,
     showDeductions = false,
+    compact = false,
   } = flags;
 
   const tableBody: Content[][] = [
@@ -125,15 +127,15 @@ export const salaryBreakdownSection = (
     {
       text: introText,
       style: 'body',
-      margin: [0, 0, 0, 6],
+      margin: [0, 0, 0, compact ? 4 : 6],
     },
     {
-      margin: [45, 0, 0, 8],
+      margin: [45, 0, 0, compact ? 5 : 8],
       layout: {
         hLineWidth: () => 0,
         vLineWidth: () => 0,
-        paddingTop: () => 1,
-        paddingBottom: () => 1,
+        paddingTop: () => (compact ? 0.5 : 1),
+        paddingBottom: () => (compact ? 0.5 : 1),
       },
       table: {
         widths: [165, 25, 70],
@@ -152,7 +154,7 @@ export const salaryBreakdownSection = (
         },
       ],
       style: 'body',
-      margin: [0, 0, 0, 10],
+      margin: [0, 0, 0, compact ? 6 : 10],
     });
   }
 

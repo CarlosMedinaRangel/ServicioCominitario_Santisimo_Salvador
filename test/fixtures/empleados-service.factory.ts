@@ -18,6 +18,7 @@ import { AcademicPeriodsService } from '../../src/academic-periods/academic-peri
 import { EmployeePeriodAssignment } from '../../src/empleados/entities/employee-period-assignment.entity';
 import { AcademicPeriod } from '../../src/academic-periods/entities/academic-period.entity';
 import { InstitutionSettingsService } from '../../src/institution-settings/institution-settings.service';
+import { PayrollSnapshotRepository } from '../../src/payroll/repositories/payroll-snapshot.repository';
 import { MockType } from './user.fixture';
 
 export interface EmpleadosMocks {
@@ -35,6 +36,7 @@ export interface EmpleadosMocks {
   activityService: MockType<ActivityService>;
   academicPeriodsService: MockType<AcademicPeriodsService>;
   institutionSettingsService?: MockType<InstitutionSettingsService>;
+  payrollSnapshotRepository?: MockType<PayrollSnapshotRepository>;
 }
 
 /**
@@ -220,6 +222,14 @@ export async function createEmpleadosServiceTestModule(
         provide: InstitutionSettingsService,
         useValue: mocks.institutionSettingsService,
       },
+      ...(overrides.payrollSnapshotRepository
+        ? [
+            {
+              provide: PayrollSnapshotRepository,
+              useValue: overrides.payrollSnapshotRepository,
+            },
+          ]
+        : []),
     ],
   }).compile();
 

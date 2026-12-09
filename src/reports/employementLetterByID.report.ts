@@ -120,40 +120,40 @@ export const employementLetterReportByID = (
   const rolePhrase: Content[] = isObrero
     ? [' y se desempeña actualmente ', { text: 'como Personal Obrero.', bold: true }]
     : [
-        ' y se desempeña actualmente en el cargo de ',
-        { text: `${employeePosition.toUpperCase()}.`, bold: true },
-      ];
+      ' y se desempeña actualmente en el cargo de ',
+      { text: `${employeePosition.toUpperCase()}.`, bold: true },
+    ];
 
   const introParagraph: Content = {
     text:
       secondarySignerName && secondarySignerPosition
         ? [
-            `Quien suscribe, Director(a) de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText} y ${secondarySignerPosition} ${secondarySignerName}${signer2CedulaText} por medio de la presente hacen constar que el(la) ciudadano(a): `,
-            { text: employeeName.toUpperCase(), bold: true },
-            ', titular de la cédula de identidad ',
-            { text: `N° ${formattedCedulaDots}`, bold: true },
-            ', presta sus servicios en esta institución desde el ',
-            { text: formattedStartDate, bold: true },
-            ...rolePhrase,
-          ]
+          `Quien suscribe, Director(a) de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText} y ${secondarySignerPosition} ${secondarySignerName}${signer2CedulaText} por medio de la presente hacen constar que el(la) ciudadano(a): `,
+          { text: employeeName.toUpperCase(), bold: true },
+          ', titular de la cédula de identidad ',
+          { text: `N° ${formattedCedulaDots}`, bold: true },
+          ', presta sus servicios en esta institución desde el ',
+          { text: formattedStartDate, bold: true },
+          ...rolePhrase,
+        ]
         : [
-            `Quien suscribe, ${employerPosition} de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText}, por medio de la presente hace constar que el(la) ciudadano(a): `,
-            { text: employeeName.toUpperCase(), bold: true },
-            ', titular de la cédula de identidad ',
-            { text: `N° ${formattedCedulaDots}`, bold: true },
-            ', presta sus servicios en esta institución desde el ',
-            { text: formattedStartDate, bold: true },
-            ...rolePhrase,
-          ],
+          `Quien suscribe, ${employerPosition} de la ${headerData.institutionName}, ${headerData.agreementText}, ${employerName}${signer1CedulaText}, por medio de la presente hace constar que el(la) ciudadano(a): `,
+          { text: employeeName.toUpperCase(), bold: true },
+          ', titular de la cédula de identidad ',
+          { text: `N° ${formattedCedulaDots}`, bold: true },
+          ', presta sus servicios en esta institución desde el ',
+          { text: formattedStartDate, bold: true },
+          ...rolePhrase,
+        ],
     style: 'body',
     margin: [0, 0, 0, 8],
   };
 
   const salarySection: Content[] = salaryBreakdown
     ? salaryBreakdownSection(salaryBreakdown, {
-        showFoodBenefit: true,
-        showDeductions: false,
-      })
+      showFoodBenefit: true,
+      showDeductions: false,
+    })
     : [];
 
   const expeditionParagraph: Content = {
@@ -164,10 +164,10 @@ export const employementLetterReportByID = (
 
   const qrImageAbsolute: Content = qrDataUrl
     ? {
-        image: qrDataUrl,
-        fit: [86, 86],
-        absolutePosition: { x: 263, y: 636 },
-      }
+      image: qrDataUrl,
+      fit: [112, 112],
+      absolutePosition: { x: 250, y: 622 },
+    }
     : '';
 
   return {
