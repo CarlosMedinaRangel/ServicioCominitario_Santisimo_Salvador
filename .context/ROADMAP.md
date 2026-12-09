@@ -184,9 +184,9 @@
   - [x] **Auto-descubrimiento + Discrepancias:** ante códigos desconocidos de `Cargo`/`Título`/`Nivel`, auto-crear fila en `avec_catalogs` con `isVerified: false` y devolver advertencias no bloqueantes junto al detalle de discrepancias `Plantel vs. SISTEMA`
   - [x] Deprecar datos/endpoints de prueba (`D-05` `seedActivities`, `D-18` mocks) y actualizar cobertura de tests unitarios + integración
 
-#### Slice 3E: Alertas Administrativas (Campanita) y Limpieza de Prototipo
-- [ ] **3E.1 — Endpoint `GET /notifications/admin-alerts`:**
-  - [ ] Agregar conteo y lista accionable para administradores: códigos en `avec_catalogs` con `isVerified = false`, último lote `PayrollImport` con discrepancias `Plantel vs. SISTEMA` pendientes, y faltantes en `InstitutionSettings`
+#### Slice 3E (Completado): Alertas Administrativas (Campanita) y Limpieza de Prototipo
+- [x] **3E.1 — Endpoint `GET /notifications/admin-alerts`:**
+  - [x] Agregar conteo y lista accionable para administradores: códigos en `avec_catalogs` con `isVerified = false`, último lote `PayrollImport` con discrepancias `Plantel vs. SISTEMA` pendientes, y faltantes en `InstitutionSettings`
 
 ---
 
