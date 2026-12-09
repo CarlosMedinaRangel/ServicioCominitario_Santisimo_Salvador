@@ -64,6 +64,7 @@ export interface Style {
   preserveLeadingSpaces?: boolean;
   style?: string | string[];
   width?: '*' | 'auto' | number | string;
+  absolutePosition?: { x: number; y: number };
 }
 
 export interface ContentText extends Style {
