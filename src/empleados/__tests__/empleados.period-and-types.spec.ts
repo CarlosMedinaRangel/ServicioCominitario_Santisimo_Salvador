@@ -8,7 +8,7 @@ import { createEmpleadosServiceTestModule } from '../../../test/fixtures/emplead
 describe('EmpleadosService - EmployeeType & Period Assignment Rules', () => {
   const MOCK_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
 
-  it('should persist 3A.2 period fields (weeklyHours, dedicationHours, cargoCode, categorySystem) without legacy hours_per_day', async () => {
+  it('should persist 3A.2 period fields (weeklyHours, cargoCode, categorySystem) without legacy hours_per_day', async () => {
     const { service, mocks } = await createEmpleadosServiceTestModule();
     (mocks.userRepo.findOneBy as jest.Mock).mockResolvedValue(
       createMockUser({ id: MOCK_USER_ID }),
@@ -20,11 +20,9 @@ describe('EmpleadosService - EmployeeType & Period Assignment Rules', () => {
       position: 'Personal de Mantenimiento',
       start_date: '2025-09-01',
       weeklyHours: 40,
-      dedicationHours: 40,
       cargoCode: 'OBR-I',
       educationLevelCode: '12',
       categorySystem: 'I',
-      categorySchool: 'A',
     });
 
     await service.create(dto);
@@ -34,11 +32,9 @@ describe('EmpleadosService - EmployeeType & Period Assignment Rules', () => {
         employeeType: EmployeeType.OBRERO,
         position: 'Personal de Mantenimiento',
         weeklyHours: 40,
-        dedicationHours: 40,
         cargoCode: 'OBR-I',
         educationLevelCode: '12',
         categorySystem: 'I',
-        categorySchool: 'A',
       }),
     );
   });

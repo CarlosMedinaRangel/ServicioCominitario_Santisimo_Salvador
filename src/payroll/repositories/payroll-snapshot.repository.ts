@@ -5,16 +5,10 @@ import { PayrollSnapshot } from '../entities/payroll-snapshot.entity';
 const SNAPSHOT_SENSITIVE_SELECT_COLUMNS: (keyof PayrollSnapshot)[] = [
   'sueldoClasificacion',
   'sueldoSistema',
-  'sueldoPlantel',
-  'primaAntiguedad',
   'primaAntiguedadSistema',
-  'primaEjercicioDocente',
   'primaEjercicioDocenteSistema',
-  'primaGeografica',
   'primaGeograficaSistema',
-  'primaCompensacionAcademica',
   'primaCompensacionAcademicaSistema',
-  'primaPorHijo',
   'primaPorHijoSistema',
   'childrenCount',
   'primaAsistencial',
@@ -26,11 +20,8 @@ const SNAPSHOT_SENSITIVE_SELECT_COLUMNS: (keyof PayrollSnapshot)[] = [
   'deductionSso',
   'deductionRpe',
   'deductionFaov',
-  'grossTotalSchool',
   'grossTotalSystem',
-  'netTotalSchool',
-  'hasSystemDiscrepancy',
-  'discrepancyDetails',
+  'netTotalSystem',
 ];
 
 @Injectable()

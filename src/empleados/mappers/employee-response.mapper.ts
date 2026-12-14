@@ -19,9 +19,7 @@ export interface ResolvedEmployeeResponse {
   cargoCode: string | null;
   educationLevelCode: string | null;
   categorySystem: string | null;
-  categorySchool: string | null;
   weeklyHours: number | null;
-  dedicationHours: number | null;
   work_time: string | null;
   hours_per_day: number | null;
   work_schedule: string | null;
@@ -91,9 +89,7 @@ export function toEmployeeResponse(
     cargoCode: assignment?.cargoCode ?? null,
     educationLevelCode: assignment?.educationLevelCode ?? null,
     categorySystem: assignment?.categorySystem ?? null,
-    categorySchool: assignment?.categorySchool ?? null,
     weeklyHours: assignment?.weeklyHours ?? null,
-    dedicationHours: assignment?.dedicationHours ?? null,
     work_time: assignment?.work_time ?? null,
     hours_per_day: assignment?.hours_per_day ?? null,
     work_schedule: assignment?.work_schedule ?? null,

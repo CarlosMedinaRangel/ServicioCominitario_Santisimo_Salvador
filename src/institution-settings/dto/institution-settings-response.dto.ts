@@ -2,10 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Employee } from '../../empleados/entities/employee.entity';
 import { resolvePeriodAssignment } from '../../empleados/mappers/employee-response.mapper';
 import { normalizeCedulaCanonical } from '../../empleados/utils/excel-parser.util';
-import {
-  InstitutionSettings,
-  SalarySourcePolicy,
-} from '../entities/institution-settings.entity';
+import { InstitutionSettings } from '../entities/institution-settings.entity';
 import { SignerCandidateResponseDto } from './signer-candidate-response.dto';
 
 export class InstitutionSettingsResponseDto {
@@ -41,9 +38,6 @@ export class InstitutionSettingsResponseDto {
 
   @ApiProperty()
   city!: string;
-
-  @ApiProperty({ enum: SalarySourcePolicy })
-  salarySourcePolicy!: SalarySourcePolicy;
 
   @ApiProperty()
   foodBenefitDocente!: number;
@@ -106,7 +100,6 @@ export function toInstitutionSettingsResponse(
     telefax: settings.telefax ?? null,
     email: settings.email,
     city: settings.city,
-    salarySourcePolicy: settings.salarySourcePolicy,
     foodBenefitDocente: Number(settings.foodBenefitDocente ?? 0),
     foodBenefitAdministrativo: Number(settings.foodBenefitAdministrativo ?? 0),
     foodBenefitObrero: Number(settings.foodBenefitObrero ?? 0),

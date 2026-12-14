@@ -204,14 +204,15 @@
   - [x] Verificar los 3 tipos (`OBRERO`, `DOCENTE`, `ADMINISTRATIVO`), etiquetas dinámicas de primas y validación QR con datos reales
 
 #### Slice 4B: Recibos de Pago Mensuales (`DocumentType.RECIBO_PAGO`) (Post-Constancia)
-- [x] **4B.1 — Reporte `pdfmake` de Recibo Mensual:**
+- [x] **4B.1 — Reporte `pdfmake` de Recibo Mensual y Ajustes Post-Visita (13/12):**
   - [x] Reutilizar `PayrollSnapshot` (incluyendo ahora asignaciones + deducciones reales `SSO`, `RPE`, `FAOV` + neto a pagar) con sello QR criptográfico
+  - [x] **Decisiones institucionales aplicadas:** fuente oficial fija a `SISTEMA` (eliminadas discrepancias y alertas `Plantel vs. SISTEMA`), solo `Horas Semanales` (omitida `Horas dedicación`), `CestaTicket` proporcional (`weeklyHours / 40`), diccionario oficial `.doc` (`24` cargos, `8` títulos, `8` niveles; pendientes de confirmar `CPD`, `CDE`, `EMGT`), carga `.xls` OLE2 + modo `contact_update` (correos/teléfonos por cédula) y QR de alta nitidez (`520px`)
 - [ ] **4B.2 — Verificación Final Responsive Post-Phase 4:**
   - [ ] Revisión humana final multi-resolución (móvil/tablet/laptop/desktop) tras incorporar formularios, catálogos, nómina y vistas de Phase 3–4 para confirmar que no hay regresiones visuales
 
 ---
 
-### Phase 5: Deployment
+### Phase 5: Deployment (Beta, Feedback y Producción)
 
 - [ ] Fix D-20: Create Dockerfile & production build validation
 - [ ] Set up Vercel or Cloudflare Pages (frontend)
@@ -220,7 +221,9 @@
 - [ ] Migrate from `synchronize: true` (`D-01` / `D-12`) to TypeORM migrations before production launch
 - [ ] Configure environment variables, CORS, and strict production secret validation (`QR_SECRET_KEY`, `JWT_SECRET`, `TURNSTILE_SECRET_KEY`)
 - [ ] Implement stateless cross-domain CSRF protection (`X-CSRF-Token` / proxy rewrite option)
+- [ ] Despliegue Beta + recolección de feedback con la institución + ajustes finales y pase a producción definitivo
 - [ ] Revisión post-Phase 5 de la entidad `Group` (fuera de uso desde Slice 3A): decidir su eliminación definitiva o eventual reactivación
+- [ ] *(Opcionales post-Phase 5 si hay tiempo):* exportación masiva de constancias del mes en ZIP para administradores y envío de notificaciones/documentos por correo (SMTP / Gmail)
 
 ---
 

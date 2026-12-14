@@ -63,10 +63,6 @@ export class PayrollImport {
   @Column({ type: 'int', default: 0 })
   skippedVacancies!: number;
 
-  @ApiProperty({ example: 11, description: 'Cantidad de filas con discrepancias Plantel vs. SISTEMA' })
-  @Column({ type: 'int', default: 0 })
-  discrepancyWarningsCount!: number;
-
   @ApiProperty({
     type: [String],
     example: ['CARGO:PSI'],

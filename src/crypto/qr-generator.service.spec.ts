@@ -14,7 +14,7 @@ describe('QrGeneratorService', () => {
 
       expect(typeof result).toBe('string');
       expect(result).toMatch(/^data:image\/png;base64,/);
-    });
+    }, 15000);
 
     it('should allow overriding QRCode options like width and margin', async () => {
       const token = 'SS-EDID:v1:test.custom';

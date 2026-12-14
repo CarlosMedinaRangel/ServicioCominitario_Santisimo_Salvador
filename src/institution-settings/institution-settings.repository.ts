@@ -43,7 +43,6 @@ export class InstitutionSettingsRepository extends Repository<InstitutionSetting
         telefax: true,
         email: true,
         city: true,
-        salarySourcePolicy: true,
         foodBenefitDocente: true,
         foodBenefitAdministrativo: true,
         foodBenefitObrero: true,

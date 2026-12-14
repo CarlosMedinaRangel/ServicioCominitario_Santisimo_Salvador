@@ -15,9 +15,7 @@ export type EmployeeFixtureOverrides = (
   cargoCode?: string | null;
   educationLevelCode?: string | null;
   categorySystem?: string | null;
-  categorySchool?: string | null;
   weeklyHours?: number | null;
-  dedicationHours?: number | null;
   academicPeriodId?: string;
 };
 
@@ -48,9 +46,7 @@ export function createMockEmployee(
     cargoCode,
     educationLevelCode,
     categorySystem,
-    categorySchool,
     weeklyHours,
-    dedicationHours,
     academicPeriodId,
     ...entityOverrides
   } = overrides;
@@ -80,9 +76,7 @@ export function createMockEmployee(
         cargoCode: cargoCode ?? null,
         educationLevelCode: educationLevelCode ?? null,
         categorySystem: categorySystem ?? null,
-        categorySchool: categorySchool ?? null,
         weeklyHours: weeklyHours ?? null,
-        dedicationHours: dedicationHours ?? null,
         academicPeriod: {
           id: academicPeriodId ?? 'period-active-id',
           label: 'Septiembre 2026 - Julio 2027',

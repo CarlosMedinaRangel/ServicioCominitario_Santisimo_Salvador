@@ -53,7 +53,7 @@ describe('AvecCatalogsService', () => {
     service = moduleRef.get<AvecCatalogsService>(AvecCatalogsService);
   });
 
-  it('should provide 29 canonical seed rows (8 titles, 8 education levels, 13 cargos with 5 unverified)', () => {
+  it('should provide canonical seed rows (8 titles, 8 education levels, 24 cargos with 2 unverified)', () => {
     const titulos = CANONICAL_AVEC_CATALOGS.filter(
       (i) => i.catalogType === AvecCatalogType.TITULO,
     );
@@ -67,14 +67,8 @@ describe('AvecCatalogsService', () => {
 
     expect(titulos).toHaveLength(8);
     expect(niveles).toHaveLength(8);
-    expect(cargos).toHaveLength(13);
-    expect(pendingCargos.map((c) => c.code)).toEqual([
-      'PSI',
-      'CDEM',
-      'CDE',
-      'CPD',
-      'CC',
-    ]);
+    expect(cargos).toHaveLength(24);
+    expect(pendingCargos.map((c) => c.code)).toEqual(['CPD', 'CDE']);
   });
 
   it('should normalize code to uppercase and create a catalog entry', async () => {

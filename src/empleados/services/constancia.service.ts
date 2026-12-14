@@ -24,7 +24,6 @@ import { AcademicPeriodsService } from 'src/academic-periods/academic-periods.se
 import { AvecCatalogsService } from 'src/avec-catalogs/avec-catalogs.service';
 import { AvecCatalogType } from 'src/avec-catalogs/entities/avec-catalog.entity';
 import { InstitutionSettingsService } from 'src/institution-settings/institution-settings.service';
-import { SalarySourcePolicy } from 'src/institution-settings/entities/institution-settings.entity';
 import { PayrollSnapshotRepository } from 'src/payroll/repositories/payroll-snapshot.repository';
 import { ConstanciaSalaryBreakdown } from 'src/reports/employementLetterByID.report';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
@@ -232,16 +231,23 @@ export class ConstanciaService {
     settings?: Awaited<
       ReturnType<InstitutionSettingsService['getSettingsOptional']>
     >,
+    weeklyHours?: number | null,
   ): number {
     const type = String(employeeType ?? EmployeeType.DOCENTE).toUpperCase();
+    let base: number;
     if (!settings) {
-      return type === EmployeeType.OBRERO ? 1127 : 1000;
+      base = type === EmployeeType.OBRERO ? 1127 : 1000;
+    } else if (type === EmployeeType.OBRERO) {
+      base = Number(settings.foodBenefitObrero ?? 0);
+    } else if (type === EmployeeType.ADMINISTRATIVO) {
+      base = Number(settings.foodBenefitAdministrativo ?? 0);
+    } else {
+      base = Number(settings.foodBenefitDocente ?? 0);
     }
-    if (type === EmployeeType.OBRERO) return Number(settings.foodBenefitObrero ?? 0);
-    if (type === EmployeeType.ADMINISTRATIVO) {
-      return Number(settings.foodBenefitAdministrativo ?? 0);
+    if (weeklyHours && weeklyHours > 0 && weeklyHours < 40) {
+      return Math.round((base * (weeklyHours / 40)) * 100) / 100;
     }
-    return Number(settings.foodBenefitDocente ?? 0);
+    return base;
   }
 
   private async assertVerifiedCargoAndSettings(
@@ -289,6 +295,7 @@ export class ConstanciaService {
       ReturnType<InstitutionSettingsService['getSettingsOptional']>
     >,
     targetMonth?: { year: number; month: number },
+    weeklyHours?: number | null,
   ): Promise<ConstanciaSalaryBreakdown | null> {
     if (!this.payrollSnapshotRepository) return null;
     const snapshots =
@@ -305,41 +312,29 @@ export class ConstanciaService {
       : snapshots[0];
     if (!snap) return null;
 
-    const useSystem = settings?.salarySourcePolicy === SalarySourcePolicy.SISTEMA;
-    const baseSalary = useSystem
-      ? Number(snap.sueldoSistema ?? 0)
-      : Number(snap.sueldoPlantel ?? 0);
+    // Fuente oficial institucional: SISTEMA único
+    const baseSalary = Number(snap.sueldoSistema ?? 0);
 
     const candidatePrimes = [
       {
         label: 'Antigüedad',
-        amount: useSystem
-          ? Number(snap.primaAntiguedadSistema ?? 0)
-          : Number(snap.primaAntiguedad ?? 0),
+        amount: Number(snap.primaAntiguedadSistema ?? 0),
       },
       {
         label: 'Ejercicio Docente',
-        amount: useSystem
-          ? Number(snap.primaEjercicioDocenteSistema ?? 0)
-          : Number(snap.primaEjercicioDocente ?? 0),
+        amount: Number(snap.primaEjercicioDocenteSistema ?? 0),
       },
       {
         label: 'Geográfica',
-        amount: useSystem
-          ? Number(snap.primaGeograficaSistema ?? 0)
-          : Number(snap.primaGeografica ?? 0),
+        amount: Number(snap.primaGeograficaSistema ?? 0),
       },
       {
         label: this.resolveAcademicPrimeLabel(postgraduateLevel),
-        amount: useSystem
-          ? Number(snap.primaCompensacionAcademicaSistema ?? 0)
-          : Number(snap.primaCompensacionAcademica ?? 0),
+        amount: Number(snap.primaCompensacionAcademicaSistema ?? 0),
       },
       {
         label: 'Hijos',
-        amount: useSystem
-          ? Number(snap.primaPorHijoSistema ?? 0)
-          : Number(snap.primaPorHijo ?? 0),
+        amount: Number(snap.primaPorHijoSistema ?? 0),
       },
       { label: 'Asistencial', amount: Number(snap.primaAsistencial ?? 0) },
       { label: 'Compensatoria', amount: Number(snap.primaCompensatoria ?? 0) },
@@ -356,9 +351,7 @@ export class ConstanciaService {
     ];
 
     const primes = candidatePrimes.filter((p) => p.amount > 0);
-    const total = useSystem
-      ? Number(snap.grossTotalSystem ?? 0)
-      : Number(snap.grossTotalSchool ?? 0);
+    const total = Number(snap.grossTotalSystem ?? 0);
 
     const deductions = targetMonth
       ? [
@@ -369,8 +362,8 @@ export class ConstanciaService {
       : undefined;
 
     const netTotal = targetMonth
-      ? snap.netTotalSchool != null
-        ? Number(snap.netTotalSchool)
+      ? snap.netTotalSystem != null
+        ? Number(snap.netTotalSystem)
         : Math.max(
             0,
             total -
@@ -382,7 +375,7 @@ export class ConstanciaService {
       baseSalary,
       primes,
       total,
-      foodBenefit: this.resolveFoodBenefit(employeeType, settings),
+      foodBenefit: this.resolveFoodBenefit(employeeType, settings, weeklyHours),
       ...(deductions ? { deductions } : {}),
       ...(netTotal !== undefined ? { netTotal } : {}),
     };
@@ -516,6 +509,7 @@ export class ConstanciaService {
         receiptPeriod
           ? { year: receiptPeriod.year, month: receiptPeriod.month }
           : undefined,
+        empView.weeklyHours ?? empView.hours_per_day ?? null,
       );
 
     if (isReceiptRequest && !salaryBreakdown && receiptPeriod) {

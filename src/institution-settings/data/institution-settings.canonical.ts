@@ -1,8 +1,5 @@
 import { EntityData } from '../../common/types/entity-data.type';
-import {
-  InstitutionSettings,
-  SalarySourcePolicy,
-} from '../entities/institution-settings.entity';
+import { InstitutionSettings } from '../entities/institution-settings.entity';
 
 export const CANONICAL_INSTITUTION_SETTINGS = {
   id: 'e0000000-0000-4000-8000-000000000001',
@@ -18,7 +15,6 @@ export const CANONICAL_INSTITUTION_SETTINGS = {
   telefax: '(0276) 341 78 43',
   email: 'santisimosalvador@yahoo.es',
   city: 'San Cristóbal',
-  salarySourcePolicy: SalarySourcePolicy.PLANTEL,
   foodBenefitDocente: 1000,
   foodBenefitAdministrativo: 1000,
   foodBenefitObrero: 1127,

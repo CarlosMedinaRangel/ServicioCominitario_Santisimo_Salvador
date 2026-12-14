@@ -67,9 +67,6 @@ export class EmployeePeriodAssignment {
   @Column({ type: 'varchar', length: 40, nullable: true })
   categorySystem?: string | null;
 
-  @Column({ type: 'varchar', length: 40, nullable: true })
-  categorySchool?: string | null;
-
   @Column({
     type: 'numeric',
     precision: 5,
@@ -78,15 +75,6 @@ export class EmployeePeriodAssignment {
     transformer: decimalTransformer,
   })
   weeklyHours?: number | null;
-
-  @Column({
-    type: 'numeric',
-    precision: 5,
-    scale: 2,
-    nullable: true,
-    transformer: decimalTransformer,
-  })
-  dedicationHours?: number | null;
 
   @Column('time', { nullable: true })
   work_time?: string | null;

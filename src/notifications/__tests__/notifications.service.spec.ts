@@ -55,15 +55,14 @@ describe('NotificationsService', () => {
     const service = moduleRef.get(NotificationsService);
     const result = await service.getAdminAlerts();
 
-    expect(result.totalAlerts).toBe(3);
-    expect(result.totalPendingItems).toBe(14);
+    expect(result.totalAlerts).toBe(2);
+    expect(result.totalPendingItems).toBe(3);
     expect(result.alerts.map((a) => a.type)).toEqual([
       'UNVERIFIED_AVEC_CODES',
-      'PAYROLL_DISCREPANCIES',
       'INSTITUTION_SETTINGS_INCOMPLETE',
     ]);
     expect(result.alerts[0].actionPath).toBe('/administracion?tab=catalogos');
-    expect(result.alerts[2].actionPath).toBe('/administracion?tab=institucion');
+    expect(result.alerts[1].actionPath).toBe('/administracion?tab=institucion');
   });
 
   it('should return empty alerts when everything is verified and configured', async () => {

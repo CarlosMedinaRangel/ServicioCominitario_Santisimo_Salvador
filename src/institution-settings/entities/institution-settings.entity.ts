@@ -11,11 +11,6 @@ import {
 } from 'typeorm';
 import { Employee } from '../../empleados/entities/employee.entity';
 
-export enum SalarySourcePolicy {
-  PLANTEL = 'PLANTEL',
-  SISTEMA = 'SISTEMA',
-}
-
 const decimalTransformer = {
   to: (value?: number | null) => value ?? 0,
   from: (value?: string | number | null) =>
@@ -60,13 +55,6 @@ export class InstitutionSettings {
 
   @Column('text')
   city!: string;
-
-  @Column({
-    type: 'enum',
-    enum: SalarySourcePolicy,
-    default: SalarySourcePolicy.PLANTEL,
-  })
-  salarySourcePolicy!: SalarySourcePolicy;
 
   @Column({
     type: 'numeric',
