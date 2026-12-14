@@ -25,8 +25,8 @@ export type CargoLabelResolver = (
 export class AvecCatalogsService {
   private readonly logger = new Logger(AvecCatalogsService.name);
   private cargoLabelCache: Map<
-    string,
-    { labelMale: string; labelFemale: string }
+    AvecCatalogType,
+    Map<string, { labelMale: string; labelFemale: string }>
   > | null = null;
 
   constructor(
@@ -151,23 +151,33 @@ export class AvecCatalogsService {
     return { deleted: true, id: entry.id };
   }
 
-  async getCargoLabelResolver(): Promise<CargoLabelResolver> {
+  async getCargoLabelResolver(
+    catalogType: AvecCatalogType = AvecCatalogType.CARGO,
+  ): Promise<CargoLabelResolver> {
     if (!this.cargoLabelCache) {
-      const entries = await this.avecCatalogsRepo.findAllFiltered({
-        catalogType: AvecCatalogType.CARGO,
-      });
-      const map = new Map<string, { labelMale: string; labelFemale: string }>();
+      const entries = await this.avecCatalogsRepo.findAllFiltered();
+      const grouped = new Map<
+        AvecCatalogType,
+        Map<string, { labelMale: string; labelFemale: string }>
+      >();
+      for (const type of Object.values(AvecCatalogType)) {
+        grouped.set(type, new Map());
+      }
       for (const entry of entries) {
+        const typeMap = grouped.get(entry.catalogType);
+        if (!typeMap) continue;
         const key = `${entry.staffTypeScope ?? 'GLOBAL'}:${entry.code.trim().toUpperCase()}`;
-        map.set(key, {
+        typeMap.set(key, {
           labelMale: entry.labelMale,
           labelFemale: entry.labelFemale,
         });
       }
-      this.cargoLabelCache = map;
+      this.cargoLabelCache = grouped;
     }
 
-    const cache = this.cargoLabelCache;
+    const cache =
+      this.cargoLabelCache.get(catalogType) ??
+      new Map<string, { labelMale: string; labelFemale: string }>();
     return (codeOrPosition, sexo, staffType) => {
       const raw = String(codeOrPosition ?? '').trim();
       if (!raw) return '';

@@ -82,22 +82,11 @@ export class CreateEmpleadoDto {
   @IsString()
   categorySystem?: string;
 
-  @ApiPropertyOptional({ example: 'D-IV' })
-  @IsOptional()
-  @IsString()
-  categorySchool?: string;
-
   @ApiPropertyOptional({ example: 36.5 })
   @IsOptional()
   @IsNumber()
   @Min(0)
   weeklyHours?: number;
-
-  @ApiPropertyOptional({ example: 36.5 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  dedicationHours?: number;
 
   @ApiPropertyOptional({ example: '08:00' })
   @IsOptional()

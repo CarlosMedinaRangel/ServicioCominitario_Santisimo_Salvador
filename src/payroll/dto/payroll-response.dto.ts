@@ -1,17 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EmployeeType } from '../../empleados/entities/employee-period-assignment.entity';
 
-export class PayrollDiscrepancyItemDto {
-  @ApiProperty({ example: 'Sueldo' })
-  field!: string;
-
-  @ApiProperty({ example: 342.43 })
-  plantelValue!: number;
-
-  @ApiProperty({ example: 342.43 })
-  systemValue!: number;
-}
-
 export class PayrollImportResponseDto {
   @ApiProperty()
   id!: string;
@@ -39,9 +28,6 @@ export class PayrollImportResponseDto {
 
   @ApiProperty({ example: 2 })
   skippedVacancies!: number;
-
-  @ApiProperty({ example: 11 })
-  discrepancyWarningsCount!: number;
 
   @ApiProperty({ type: [String] })
   newCodesDetected!: string[];
@@ -91,22 +77,19 @@ export class PayrollSnapshotResponseDto {
   sueldoSistema!: number;
 
   @ApiProperty()
-  sueldoPlantel!: number;
+  primaAntiguedadSistema!: number;
 
   @ApiProperty()
-  primaAntiguedad!: number;
+  primaEjercicioDocenteSistema!: number;
 
   @ApiProperty()
-  primaEjercicioDocente!: number;
+  primaGeograficaSistema!: number;
 
   @ApiProperty()
-  primaGeografica!: number;
+  primaCompensacionAcademicaSistema!: number;
 
   @ApiProperty()
-  primaCompensacionAcademica!: number;
-
-  @ApiProperty()
-  primaPorHijo!: number;
+  primaPorHijoSistema!: number;
 
   @ApiProperty()
   childrenCount!: number;
@@ -139,19 +122,10 @@ export class PayrollSnapshotResponseDto {
   deductionFaov!: number;
 
   @ApiProperty()
-  grossTotalSchool!: number;
-
-  @ApiProperty()
   grossTotalSystem!: number;
 
   @ApiProperty()
-  netTotalSchool!: number;
-
-  @ApiProperty()
-  hasSystemDiscrepancy!: boolean;
-
-  @ApiPropertyOptional({ type: [PayrollDiscrepancyItemDto], nullable: true })
-  discrepancyDetails!: PayrollDiscrepancyItemDto[] | null;
+  netTotalSystem!: number;
 
   @ApiProperty()
   createdAt!: Date;

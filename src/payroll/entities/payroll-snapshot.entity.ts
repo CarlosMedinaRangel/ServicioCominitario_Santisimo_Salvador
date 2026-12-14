@@ -14,12 +14,6 @@ import { Employee } from '../../empleados/entities/employee.entity';
 import { EmployeeType } from '../../empleados/entities/employee-period-assignment.entity';
 import { PayrollImport } from './payroll-import.entity';
 
-export interface PayrollDiscrepancyItem {
-  field: string;
-  plantelValue: number;
-  systemValue: number;
-}
-
 const numericTransformer = {
   to: (value?: number | null) => value ?? 0,
   from: (value?: string | number | null) =>
@@ -99,19 +93,7 @@ export class PayrollSnapshot {
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  sueldoPlantel!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  primaAntiguedad!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
   primaAntiguedadSistema!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  primaEjercicioDocente!: number;
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
@@ -119,23 +101,11 @@ export class PayrollSnapshot {
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  primaGeografica!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
   primaGeograficaSistema!: number;
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  primaCompensacionAcademica!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
   primaCompensacionAcademicaSistema!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  primaPorHijo!: number;
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
@@ -183,23 +153,11 @@ export class PayrollSnapshot {
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  grossTotalSchool!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
   grossTotalSystem!: number;
 
   @ApiHideProperty()
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0, select: false, transformer: numericTransformer })
-  netTotalSchool!: number;
-
-  @ApiHideProperty()
-  @Column({ type: 'boolean', default: false, select: false })
-  hasSystemDiscrepancy!: boolean;
-
-  @ApiHideProperty()
-  @Column({ type: 'jsonb', nullable: true, select: false })
-  discrepancyDetails?: PayrollDiscrepancyItem[] | null;
+  netTotalSystem!: number;
 
   @CreateDateColumn()
   createdAt!: Date;

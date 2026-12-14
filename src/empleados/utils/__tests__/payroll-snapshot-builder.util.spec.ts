@@ -28,7 +28,6 @@ describe('AVEC XLS Parser & PayrollSnapshot Builder', () => {
       sexo: 3,
       hireDateOfficial: 4,
       position: 5,
-      sueldoPlantel: 6,
       sueldoSistema: 7,
       deductionSso: 8,
       deductionRpe: 9,
@@ -49,16 +48,12 @@ describe('AVEC XLS Parser & PayrollSnapshot Builder', () => {
     expect(parseNumericAmount('')).toBe(0);
   });
 
-  it('should compute exact gross, net, and Plantel vs SISTEMA discrepancies', () => {
+  it('should compute exact gross and net totals from SISTEMA fields', () => {
     const result = buildPayrollSnapshotData({
       sueldoClasificacion: 342.43,
-      sueldoPlantel: 342.43,
       sueldoSistema: 342.43,
-      primaAntiguedad: 13.7,
       primaAntiguedadSistema: 13.7,
-      primaEjercicioDocente: 32.24,
       primaEjercicioDocenteSistema: 34.24,
-      primaGeografica: 34.24,
       primaGeograficaSistema: 34.24,
       primaAsistencial: 17.5,
       deductionSso: 20.35,
@@ -66,16 +61,7 @@ describe('AVEC XLS Parser & PayrollSnapshot Builder', () => {
       deductionFaov: 4.67,
     });
 
-    expect(result.grossTotalSchool).toBe(440.11);
     expect(result.grossTotalSystem).toBe(442.11);
-    expect(result.netTotalSchool).toBe(412.55);
-    expect(result.hasSystemDiscrepancy).toBe(true);
-    expect(result.discrepancyDetails).toEqual([
-      {
-        field: 'Prima Ejercicio Docente',
-        plantelValue: 32.24,
-        systemValue: 34.24,
-      },
-    ]);
+    expect(result.netTotalSystem).toBe(414.55);
   });
 });

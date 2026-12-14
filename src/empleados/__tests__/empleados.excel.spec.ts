@@ -206,4 +206,103 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
     expect(result.errors[0].field).toBe('email/cedula');
     expect(mockDataSource.transaction).toHaveBeenCalled();
   });
+
+  describe('contact_update mode (Correos y Teléfonos del Personal)', () => {
+    it('should split multiple phone numbers cleanly and match EXTRANJERO (E-) cedulas via Nac Titular', async () => {
+      const userV = createMockUser({
+        id: 'u-v-1',
+        cedula: 'V-15293959',
+        email: '15293959-santisimoemail@gmail.com',
+        roles: ['user'],
+      });
+      const userE = createMockUser({
+        id: 'u-e-1',
+        cedula: 'E-81911476',
+        email: '81911476-santisimoemail@gmail.com',
+        roles: ['user'],
+      });
+
+      (mockUserRepo.findOneBy as jest.Mock).mockImplementation(
+        async (where: { cedula?: string; email?: string }) => {
+          if (where.cedula === 'V-15293959') return userV;
+          if (where.cedula === 'E-81911476') return userE;
+          return null;
+        },
+      );
+
+      const file = createExcelFileBuffer([
+        ['Nac Titular', 'Cédula Títular (*)', 'CORREO', 'NUMERO TELEFONO '],
+        ['VENEZOLANO', 15293959, 'docente1@gmail.com ', '0416-7609045 / 0416-5763614'],
+        ['EXTRANJERO', 81911476, 'extranjero@gmail.com', '0414- 1773498'],
+        ['VENEZOLANO', 99999999, 'noexiste@gmail.com', '0424-7533677  0276-3431934'],
+      ]);
+
+      const result = await service.uploadFile(
+        file,
+        { cedula: 1, email: 2, telefono: 3 },
+        undefined,
+        { uploadMode: 'contact_update' },
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.created).toBe(1);
+      expect(result.updated).toBe(2);
+      expect(result.skippedVacancies).toBe(0);
+      expect(result.errors).toHaveLength(0);
+      expect(mockUserRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'u-v-1',
+          email: 'docente1@gmail.com',
+          telefono: '04167609045 / 04165763614',
+        }),
+      );
+      expect(mockUserRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'u-e-1',
+          email: 'extranjero@gmail.com',
+          telefono: '04141773498',
+        }),
+      );
+    });
+
+    it('should roll back atomically in contact_update when an email collides with another user', async () => {
+      const user1 = createMockUser({
+        id: 'u-1',
+        cedula: 'V-9331729',
+        email: '9331729-santisimoemail@gmail.com',
+        roles: ['user'],
+      });
+      const existingOwner = createMockUser({
+        id: 'u-other',
+        cedula: 'V-8888888',
+        email: 'repetido@gmail.com',
+        roles: ['user'],
+      });
+
+      (mockUserRepo.findOneBy as jest.Mock).mockImplementation(
+        async (where: { cedula?: string; email?: string }) => {
+          if (where.cedula === 'V-9331729') return user1;
+          if (where.email === 'repetido@gmail.com') return existingOwner;
+          return null;
+        },
+      );
+
+      const file = createExcelFileBuffer([
+        ['Nac Titular', 'Cédula Títular (*)', 'CORREO', 'NUMERO TELEFONO '],
+        ['VENEZOLANO', 9331729, 'repetido@gmail.com', '0424-7313465'],
+      ]);
+
+      const result = await service.uploadFile(
+        file,
+        { cedula: 1, email: 2, telefono: 3 },
+        undefined,
+        { uploadMode: 'contact_update' },
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.updated).toBe(0);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0].field).toBe('email');
+    });
+  });
 });

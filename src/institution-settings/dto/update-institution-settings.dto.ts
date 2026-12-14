@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsEmail,
-  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -12,7 +11,6 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { SalarySourcePolicy } from '../entities/institution-settings.entity';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -99,16 +97,6 @@ export class UpdateInstitutionSettingsDto {
   @IsNotEmpty({ message: 'La ciudad es obligatoria.' })
   @MaxLength(80)
   city?: string;
-
-  @ApiPropertyOptional({
-    enum: SalarySourcePolicy,
-    example: SalarySourcePolicy.PLANTEL,
-  })
-  @IsOptional()
-  @IsEnum(SalarySourcePolicy, {
-    message: 'La política salarial debe ser PLANTEL o SISTEMA.',
-  })
-  salarySourcePolicy?: SalarySourcePolicy;
 
   @ApiPropertyOptional({ example: 1000 })
   @IsOptional()

@@ -171,11 +171,6 @@ export class EmpleadosController {
   async upload(
     @UploadedFile(
       new ParseFilePipeBuilder()
-        .addFileTypeValidator({
-          fileType:
-            /(application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/vnd\.ms-excel|text\/csv|application\/csv)/,
-          fallbackToMimetype: true,
-        })
         .addMaxSizeValidator({ maxSize: 50 * 1024 * 1024 })
         .build({ fileIsRequired: true }),
     )
@@ -185,8 +180,18 @@ export class EmpleadosController {
     @Body('periodYear') periodYearRaw?: string,
     @Body('periodMonth') periodMonthRaw?: string,
     @Body('staffType') staffTypeRaw?: string,
+    @Body('uploadMode') uploadModeRaw?: string,
     @GetUser() user?: User,
   ) {
+    const ext = file.originalname?.split('.').pop()?.toLowerCase() ?? '';
+    if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+      throw new BadRequestException(
+        'Formato de archivo no válido. Solo se permiten archivos Excel (.xlsx, .xls) o CSV (.csv).',
+      );
+    }
+
+    const uploadMode =
+      uploadModeRaw?.trim() === 'contact_update' ? 'contact_update' : 'payroll';
     let mapping: Record<string, number> = {};
     if (mappingRaw) {
       try {
@@ -236,6 +241,7 @@ export class EmpleadosController {
       periodYear !== undefined ||
       periodMonth !== undefined ||
       staffType !== undefined ||
+      uploadMode === 'contact_update' ||
       Boolean(user?.id);
 
     return hasPayrollOptions
@@ -243,6 +249,7 @@ export class EmpleadosController {
           periodYear,
           periodMonth,
           staffType,
+          uploadMode,
           uploadedByUserId: user?.id,
         })
       : this.excelUploadService.uploadFile(file, mapping, academicPeriodId);

@@ -12,11 +12,11 @@ export class QrGeneratorService {
     options?: QRCode.QRCodeToDataURLOptions,
   ): Promise<string> {
     return QRCode.toDataURL(text, {
-      errorCorrectionLevel: 'M',
+      errorCorrectionLevel: 'L',
       margin: 4,
-      width: 300,
+      width: 520,
       color: {
-        dark: '#0f172a',
+        dark: '#000000',
         light: '#ffffff',
       },
       ...options,
@@ -31,9 +31,13 @@ export class QrGeneratorService {
     options?: QRCode.QRCodeToBufferOptions,
   ): Promise<Buffer> {
     return QRCode.toBuffer(text, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 200,
+      errorCorrectionLevel: 'L',
+      margin: 3,
+      width: 320,
+      color: {
+        dark: '#000000',
+        light: '#ffffff',
+      },
       ...options,
     });
   }

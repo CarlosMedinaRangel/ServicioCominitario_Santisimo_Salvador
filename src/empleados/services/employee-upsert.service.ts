@@ -25,9 +25,7 @@ export interface UpsertEmployeeAssignmentInput {
   cargoCode?: string | null;
   educationLevelCode?: string | null;
   categorySystem?: string | null;
-  categorySchool?: string | null;
   weeklyHours?: number | null;
-  dedicationHours?: number | null;
   work_time?: string | null;
   hours_per_day?: number | null;
   work_schedule?: string | null;
@@ -170,12 +168,8 @@ export class EmployeeUpsertService {
         existingAssignment.educationLevelCode = input.educationLevelCode;
       if (input.categorySystem !== undefined)
         existingAssignment.categorySystem = input.categorySystem;
-      if (input.categorySchool !== undefined)
-        existingAssignment.categorySchool = input.categorySchool;
       if (input.weeklyHours !== undefined)
         existingAssignment.weeklyHours = input.weeklyHours;
-      if (input.dedicationHours !== undefined)
-        existingAssignment.dedicationHours = input.dedicationHours;
       if (input.work_time !== undefined)
         existingAssignment.work_time = input.work_time;
       if (input.hours_per_day !== undefined)
@@ -198,9 +192,7 @@ export class EmployeeUpsertService {
       cargoCode: input.cargoCode ?? null,
       educationLevelCode: input.educationLevelCode ?? null,
       categorySystem: input.categorySystem ?? null,
-      categorySchool: input.categorySchool ?? null,
       weeklyHours: input.weeklyHours ?? null,
-      dedicationHours: input.dedicationHours ?? null,
       work_time: input.work_time ?? null,
       hours_per_day: input.hours_per_day ?? null,
       work_schedule: input.work_schedule ?? null,

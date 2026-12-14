@@ -44,20 +44,6 @@ export class NotificationsService {
       });
     }
 
-    const latestImport = recentImports[0];
-    if (latestImport && latestImport.discrepancyWarningsCount > 0) {
-      const monthPadded = String(latestImport.periodMonth).padStart(2, '0');
-      alerts.push({
-        id: 'payroll-discrepancies',
-        type: 'PAYROLL_DISCREPANCIES',
-        severity: 'warning',
-        title: 'Discrepancias en última nómina',
-        description: `${latestImport.discrepancyWarningsCount} empleado(s) con diferencias Plantel vs. SISTEMA en ${latestImport.filename} (${monthPadded}/${latestImport.periodYear}).`,
-        count: latestImport.discrepancyWarningsCount,
-        actionPath: '/administracion?tab=institucion',
-      });
-    }
-
     const missingSettings: string[] = [];
     if (!settings) {
       missingSettings.push('configuración institucional');

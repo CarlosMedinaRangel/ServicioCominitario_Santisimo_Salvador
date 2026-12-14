@@ -12,6 +12,7 @@ import {
 import { CaslAbilityFactory } from 'src/casl/casl-ability.factory';
 import { PayrollImport } from 'src/payroll/entities/payroll-import.entity';
 import { PayrollSnapshot } from 'src/payroll/entities/payroll-snapshot.entity';
+import { Employee } from '../entities/employee.entity';
 import { EmployeeType } from '../entities/employee-period-assignment.entity';
 import {
   extractRowData,
@@ -22,10 +23,15 @@ import {
   parseDateValueOrNull,
   resolveAvecAutoMapping,
   splitAvecFullName,
-  UploadDiscrepancyWarning,
   UploadError,
   UploadResult,
 } from '../utils/excel-parser.util';
+import {
+  buildContactCedulaCandidates,
+  extractContactFullName,
+  extractContactPhones,
+  findContactColumnIndices,
+} from '../utils/contact-excel-parser.util';
 import { buildPayrollSnapshotData } from '../utils/payroll-snapshot-builder.util';
 import { EmployeeUpsertService } from './employee-upsert.service';
 
@@ -33,6 +39,7 @@ export interface ExcelUploadOptions {
   periodYear?: number;
   periodMonth?: number;
   staffType?: EmployeeType;
+  uploadMode?: 'payroll' | 'contact_update';
   uploadedByUserId?: string;
 }
 
@@ -141,6 +148,10 @@ export class ExcelUploadService {
         r.some((cell) => cell !== undefined && cell !== null && cell !== ''),
       );
 
+    if (options?.uploadMode === 'contact_update') {
+      return this.updateContactsFromRows(file.originalname, headerRow, rows, mapping);
+    }
+
     const now = new Date();
     const periodYear = options?.periodYear ?? now.getUTCFullYear();
     const periodMonth = options?.periodMonth ?? now.getUTCMonth() + 1;
@@ -149,9 +160,7 @@ export class ExcelUploadService {
     let created = 0;
     let updated = 0;
     let skippedVacancies = 0;
-    let discrepancyWarningsCount = 0;
     let importId: string | undefined;
-    const discrepancies: UploadDiscrepancyWarning[] = [];
     const newCodesDetected: string[] = [];
     const seenCatalogKeys = new Set<string>();
     const errors: UploadError[] = [];
@@ -185,7 +194,6 @@ export class ExcelUploadService {
               filename: file.originalname,
               totalRowsProcessed: 0,
               skippedVacancies: 0,
-              discrepancyWarningsCount: 0,
               newCodesDetected: [],
               uploadedByUserId: options.uploadedByUserId,
             }),
@@ -376,19 +384,9 @@ export class ExcelUploadService {
                     data.categorySystem !== ''
                       ? String(data.categorySystem).trim()
                       : undefined,
-                  categorySchool:
-                    data.categorySchool !== undefined &&
-                    data.categorySchool !== ''
-                      ? String(data.categorySchool).trim()
-                      : undefined,
                   weeklyHours:
                     data.weeklyHours !== undefined && data.weeklyHours !== ''
                       ? Number(data.weeklyHours)
-                      : undefined,
-                  dedicationHours:
-                    data.dedicationHours !== undefined &&
-                    data.dedicationHours !== ''
-                      ? Number(data.dedicationHours)
                       : undefined,
                   work_time: data.work_time
                     ? normalizeTime(String(data.work_time))
@@ -426,19 +424,6 @@ export class ExcelUploadService {
                 ...snapshotData,
               });
               await payrollSnapshotRepo.save(snapshotEntity);
-
-              if (
-                snapshotData.hasSystemDiscrepancy &&
-                snapshotData.discrepancyDetails
-              ) {
-                discrepancyWarningsCount++;
-                discrepancies.push({
-                  row: rowNum,
-                  cedula: user.cedula ?? '',
-                  fullName: user.fullName,
-                  details: snapshotData.discrepancyDetails,
-                });
-              }
             }
 
             if (createdEmployee) {
@@ -447,8 +432,14 @@ export class ExcelUploadService {
               updated++;
             }
           } catch (error: unknown) {
-            const message =
+            const rawMessage =
               error instanceof Error ? error.message : 'Error desconocido';
+            const message =
+              rawMessage.includes('duplicate key') || rawMessage.includes('UQ_')
+                ? 'Registro duplicado (cédula o correo ya existente en otra fila).'
+                : rawMessage.includes('violates') || rawMessage.includes('invalid input')
+                  ? 'Formato de datos incompatible en una columna de esta fila.'
+                  : rawMessage;
             errors.push({
               row: rowNum,
               field: 'general',
@@ -464,37 +455,12 @@ export class ExcelUploadService {
         if (importRecord && payrollImportRepo) {
           importRecord.totalRowsProcessed = created + updated;
           importRecord.skippedVacancies = skippedVacancies;
-          importRecord.discrepancyWarningsCount = discrepancyWarningsCount;
           importRecord.newCodesDetected = newCodesDetected;
           await payrollImportRepo.save(importRecord);
         }
       });
     } catch (error: unknown) {
-      if (error instanceof UploadRollbackException) {
-        return {
-          success: false,
-          created: 0,
-          updated: 0,
-          errors,
-          fileName: file.originalname,
-        };
-      }
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Error inesperado en la transacción de base de datos';
-      errors.push({
-        row: 0,
-        field: 'transaction',
-        message,
-      });
-      return {
-        success: false,
-        created: 0,
-        updated: 0,
-        errors,
-        fileName: file.originalname,
-      };
+      return this.buildTransactionErrorResult(file.originalname, errors, error);
     }
 
     return {
@@ -508,9 +474,216 @@ export class ExcelUploadService {
       periodMonth,
       staffType: defaultStaffType,
       skippedVacancies,
-      discrepancyWarningsCount,
-      discrepancies,
       newCodesDetected,
+    };
+  }
+
+  private buildTransactionErrorResult(
+    filename: string,
+    errors: UploadError[],
+    error: unknown,
+  ): UploadResult {
+    if (!(error instanceof UploadRollbackException)) {
+      const rawMessage =
+        error instanceof Error
+          ? error.message
+          : 'Error inesperado en la transacción de base de datos';
+      const message =
+        rawMessage.includes('violates') || rawMessage.includes('QueryFailed')
+          ? 'Error de integridad al guardar el lote en la base de datos.'
+          : rawMessage;
+      errors.push({
+        row: 0,
+        field: 'transaction',
+        message,
+      });
+    }
+    return {
+      success: false,
+      created: 0,
+      updated: 0,
+      errors,
+      fileName: filename,
+    };
+  }
+
+  private async updateContactsFromRows(
+    filename: string,
+    headerRow: unknown[],
+    rows: unknown[][],
+    mapping: Record<string, number>,
+  ): Promise<UploadResult> {
+    const indices = findContactColumnIndices(headerRow, mapping);
+    const { cedulaIdx, nacIdx, emailIdx, phoneIdx, sexoIdx } = indices;
+
+    if (cedulaIdx < 0 || (emailIdx < 0 && phoneIdx < 0)) {
+      throw new BadRequestException(
+        'El archivo debe incluir columnas de Cédula y Correo/Teléfono para actualizar contactos.',
+      );
+    }
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    const errors: UploadError[] = [];
+    const seenEmailsInBatch = new Map<string, string>();
+
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const userRepo = manager.getRepository(User);
+        const employeeRepo = manager.getRepository(Employee);
+        const targetPeriod =
+          await this.employeeUpsertService.resolveTargetPeriod(manager);
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const rowNum = i + 2;
+          const rawCedula = String(row[cedulaIdx] ?? '').trim();
+          if (!rawCedula || isVacancyRow(rawCedula, '')) {
+            skipped++;
+            continue;
+          }
+
+          const rawNationality = nacIdx >= 0 ? row[nacIdx] : undefined;
+          const candidates = buildContactCedulaCandidates(
+            rawCedula,
+            rawNationality,
+          );
+          let user: User | null = null;
+          for (const candidate of candidates) {
+            user = await userRepo.findOneBy({ cedula: candidate });
+            if (user) break;
+          }
+
+          if (
+            user &&
+            !this.caslAbilityFactory
+              .createForUser(user)
+              .can(
+                'linkEmployee',
+                subject('User', { id: user.id, roles: user.roles }),
+              )
+          ) {
+            skipped++;
+            continue;
+          }
+
+          let validEmail: string | undefined;
+          if (emailIdx >= 0) {
+            const emailVal = String(row[emailIdx] ?? '').toLowerCase().trim();
+            if (emailVal && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+              const batchOwnerId = seenEmailsInBatch.get(emailVal);
+              const owner = await userRepo.findOneBy({ email: emailVal });
+              if (
+                (batchOwnerId && batchOwnerId !== (user?.id ?? `new-${rowNum}`)) ||
+                (owner && owner.id !== user?.id)
+              ) {
+                errors.push({
+                  row: rowNum,
+                  field: 'email',
+                  message: `El correo "${emailVal}" ya pertenece a otro usuario.`,
+                });
+                continue;
+              }
+              seenEmailsInBatch.set(emailVal, user?.id ?? `new-${rowNum}`);
+              validEmail = emailVal;
+            }
+          }
+
+          const normalizedPhones =
+            phoneIdx >= 0 ? extractContactPhones(row[phoneIdx]) : null;
+
+          if (!user) {
+            const canonicalCedula =
+              candidates.find((c) => c.includes('-')) ?? candidates[0];
+            if (!canonicalCedula) {
+              skipped++;
+              continue;
+            }
+            const cedulaDigits = canonicalCedula.replace(/\D/g, '') || '0';
+            const hashedPassword = await bcrypt.hash(
+              `SantisimoSalvador-${cedulaDigits}-123!`,
+              10,
+            );
+            const fullName =
+              extractContactFullName(row, indices) || 'Sin Nombre';
+            const rawSexo =
+              sexoIdx >= 0
+                ? String(row[sexoIdx] ?? '').trim().toUpperCase()
+                : '';
+            const sexo =
+              rawSexo === 'M' || rawSexo === 'F' ? rawSexo : undefined;
+
+            const draftUser = userRepo.create({
+              email: validEmail ?? `${cedulaDigits}-santisimoemail@gmail.com`,
+              password: hashedPassword,
+              fullName,
+              cedula: canonicalCedula,
+              roles: ['user'],
+              isActive: true,
+              ...(sexo ? { sexo } : {}),
+              ...(normalizedPhones ? { telefono: normalizedPhones } : {}),
+            });
+            const savedUser = await userRepo.save(draftUser);
+            await this.employeeUpsertService.upsertWithPeriodAssignment(
+              manager,
+              {
+                userId: savedUser.id,
+                academicPeriodId: targetPeriod.id,
+                start_date: new Date(),
+                employeeType: EmployeeType.DOCENTE,
+                position: 'Por asignar',
+              },
+            );
+            created++;
+            continue;
+          }
+
+          const updates: Partial<User> = {};
+          if (validEmail) updates.email = validEmail;
+          if (normalizedPhones) updates.telefono = normalizedPhones;
+
+          const existingEmployee = await employeeRepo.findOneBy({
+            userId: user.id,
+          });
+          if (!existingEmployee) {
+            await this.employeeUpsertService.upsertWithPeriodAssignment(
+              manager,
+              {
+                userId: user.id,
+                academicPeriodId: targetPeriod.id,
+                start_date: new Date(),
+                employeeType: EmployeeType.DOCENTE,
+                position: 'Por asignar',
+              },
+            );
+          }
+
+          if (Object.keys(updates).length > 0 || !existingEmployee) {
+            if (Object.keys(updates).length > 0) {
+              Object.assign(user, updates);
+              await userRepo.save(user);
+            }
+            updated++;
+          } else {
+            skipped++;
+          }
+        }
+
+        if (errors.length > 0) {
+          throw new UploadRollbackException();
+        }
+      });
+    } catch (error: unknown) {
+      return this.buildTransactionErrorResult(filename, errors, error);
+    }
+
+    return {
+      success: true,
+      created,
+      updated,
+      errors,
+      fileName: filename,
+      skippedVacancies: skipped,
     };
   }
 }

@@ -176,7 +176,6 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
         religion: 'Católica',
         academicTitleCode: 'P',
         weeklyHours: 36,
-        dedicationHours: 36,
         cargoCode: 'DOC-III',
       });
 
@@ -198,7 +197,6 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
           religion: 'Católica',
           academicTitleCode: 'P',
           weeklyHours: 36,
-          dedicationHours: 36,
           cargoCode: 'DOC-III',
         }),
       );
@@ -207,7 +205,6 @@ describe('EmpleadosService - Update Operations (update & updateByUserId)', () =>
         EmployeePeriodAssignment,
         expect.objectContaining({
           weeklyHours: 36,
-          dedicationHours: 36,
           cargoCode: 'DOC-III',
         }),
       );

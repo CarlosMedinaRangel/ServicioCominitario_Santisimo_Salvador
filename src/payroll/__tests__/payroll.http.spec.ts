@@ -42,7 +42,6 @@ describe('PayrollController (HTTP Integration)', () => {
           filename: 'nomina-dd-centro-2026-11-23.xls',
           totalRowsProcessed: 79,
           skippedVacancies: 2,
-          discrepancyWarningsCount: 11,
           newCodesDetected: [],
           uploadedByUserId: adminUser.id,
           createdAt: new Date('2026-11-23T12:00:00.000Z'),

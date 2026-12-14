@@ -15,7 +15,6 @@ import {
 } from '../../../test/fixtures/user.fixture';
 import { CaslModule } from '../../casl/casl.module';
 import { CANONICAL_INSTITUTION_SETTINGS } from '../data/institution-settings.canonical';
-import { SalarySourcePolicy } from '../entities/institution-settings.entity';
 import { InstitutionSettingsController } from '../institution-settings.controller';
 import { InstitutionSettingsService } from '../institution-settings.service';
 
@@ -131,14 +130,12 @@ describe('InstitutionSettingsController (HTTP Integration)', () => {
       .patch('/institution-settings')
       .set('Authorization', 'Bearer admin-token')
       .send({
-        salarySourcePolicy: SalarySourcePolicy.SISTEMA,
         foodBenefitDocente: 1250,
       })
       .expect(200);
 
-    expect(patchRes.body.salarySourcePolicy).toBe(SalarySourcePolicy.SISTEMA);
+    expect(patchRes.body.foodBenefitDocente).toBe(1250);
     expect(mockService.updateSettings).toHaveBeenCalledWith({
-      salarySourcePolicy: SalarySourcePolicy.SISTEMA,
       foodBenefitDocente: 1250,
     });
   });

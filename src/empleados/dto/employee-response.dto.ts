@@ -44,14 +44,8 @@ export class EmployeeResponseDto {
   @ApiPropertyOptional({ example: 'D-IV', nullable: true })
   categorySystem?: string | null;
 
-  @ApiPropertyOptional({ example: 'D-IV', nullable: true })
-  categorySchool?: string | null;
-
   @ApiPropertyOptional({ example: 36.5, nullable: true })
   weeklyHours?: number | null;
-
-  @ApiPropertyOptional({ example: 36.5, nullable: true })
-  dedicationHours?: number | null;
 
   @ApiPropertyOptional({ example: '08:00:00', nullable: true })
   work_time?: string | null;

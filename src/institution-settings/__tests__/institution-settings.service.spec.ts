@@ -3,10 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CANONICAL_INSTITUTION_SETTINGS } from '../data/institution-settings.canonical';
-import {
-  InstitutionSettings,
-  SalarySourcePolicy,
-} from '../entities/institution-settings.entity';
+import { InstitutionSettings } from '../entities/institution-settings.entity';
 import { Employee } from '../../empleados/entities/employee.entity';
 import { InstitutionSettingsRepository } from '../institution-settings.repository';
 import { InstitutionSettingsService } from '../institution-settings.service';
@@ -141,7 +138,6 @@ describe('InstitutionSettingsService', () => {
       .mockResolvedValueOnce(existing)
       .mockResolvedValueOnce(
         createSettingsEntity({
-          salarySourcePolicy: SalarySourcePolicy.SISTEMA,
           foodBenefitObrero: 1500,
           signer1EmployeeUserId: adminEmp.userId,
           signer1Prefix: 'MSc.',
@@ -152,7 +148,6 @@ describe('InstitutionSettingsService', () => {
     (mockEmployeeRepo.findOne as jest.Mock).mockResolvedValue(adminEmp);
 
     const updated = await service.updateSettings({
-      salarySourcePolicy: SalarySourcePolicy.SISTEMA,
       foodBenefitObrero: 1500,
       signer1EmployeeUserId: adminEmp.userId,
       signer1Prefix: 'MSc.',
@@ -162,7 +157,6 @@ describe('InstitutionSettingsService', () => {
     expect(mockRepo.save).toHaveBeenCalledWith(
       expect.not.objectContaining({ signer1: expect.anything() }),
     );
-    expect(updated.salarySourcePolicy).toBe(SalarySourcePolicy.SISTEMA);
     expect(updated.foodBenefitObrero).toBe(1500);
     expect(updated.signer1?.cedula).toBe('V-10234567');
     expect(updated.signer1Prefix).toBe('MSc.');

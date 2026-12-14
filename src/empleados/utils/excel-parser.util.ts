@@ -6,17 +6,6 @@ export interface UploadError {
   message: string;
 }
 
-export interface UploadDiscrepancyWarning {
-  row: number;
-  cedula: string;
-  fullName: string;
-  details: Array<{
-    field: string;
-    plantelValue: number;
-    systemValue: number;
-  }>;
-}
-
 export interface UploadResult {
   success: boolean;
   created: number;
@@ -28,8 +17,6 @@ export interface UploadResult {
   periodMonth?: number;
   staffType?: string;
   skippedVacancies?: number;
-  discrepancyWarningsCount?: number;
-  discrepancies?: UploadDiscrepancyWarning[];
   newCodesDetected?: string[];
 }
 
@@ -209,34 +196,21 @@ const AVEC_HEADER_TO_FIELD: Record<string, string> = {
   'postgrado': 'postgraduateLevel',
   'categoría sistema': 'categorySystem',
   'categoria sistema': 'categorySystem',
-  'categoría plantel': 'categorySchool',
-  'categoria plantel': 'categorySchool',
   'nivel educativo': 'educationLevelCode',
   'cargo': 'position',
   'horas semanales': 'weeklyHours',
-  'horas dedicación': 'dedicationHours',
-  'horas dedicacion': 'dedicationHours',
   'sueldo según clasificación': 'sueldoClasificacion',
   'sueldo segun clasificacion': 'sueldoClasificacion',
   'sueldo sistema': 'sueldoSistema',
-  'sueldo plantel': 'sueldoPlantel',
-  'prima antigüedad': 'primaAntiguedad',
-  'prima antiguedad': 'primaAntiguedad',
   'prima antigüedad según sistema': 'primaAntiguedadSistema',
   'prima antiguedad segun sistema': 'primaAntiguedadSistema',
-  'prima ejercicio docente': 'primaEjercicioDocente',
   'prima ejercicio docente según sistema': 'primaEjercicioDocenteSistema',
   'prima ejercicio docente segun sistema': 'primaEjercicioDocenteSistema',
-  'prima geográfica': 'primaGeografica',
-  'prima geografica': 'primaGeografica',
   'prima geográfica según sistema': 'primaGeograficaSistema',
   'prima geografica segun sistema': 'primaGeograficaSistema',
-  'prima compensación académica': 'primaCompensacionAcademica',
-  'prima compensacion academica': 'primaCompensacionAcademica',
   'prima compensación académica según sistema': 'primaCompensacionAcademicaSistema',
   'prima compensacion academica segun sistema': 'primaCompensacionAcademicaSistema',
   'cantidad de hijos': 'childrenCount',
-  'prima por hijo': 'primaPorHijo',
   'prima por hijo según sistema': 'primaPorHijoSistema',
   'prima por hijo segun sistema': 'primaPorHijoSistema',
   'prima asistencial': 'primaAsistencial',

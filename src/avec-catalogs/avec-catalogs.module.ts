@@ -21,29 +21,46 @@ export class AvecCatalogsModule implements OnModuleInit {
   async onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
     const existing = await this.avecCatalogsRepo.find();
-    if (existing.length > 0) {
-      const suffix = /\s*\(Por verificar\)$/i;
-      for (const row of existing) {
-        if (suffix.test(row.labelMale) || suffix.test(row.labelFemale)) {
-          row.labelMale = row.labelMale.replace(suffix, '').trim();
-          row.labelFemale = row.labelFemale.replace(suffix, '').trim();
-          await this.avecCatalogsRepo.save(row);
-        }
-      }
-      return;
+    const existingByExactKey = new Map<string, (typeof existing)[number]>();
+    const existingByCode = new Map<string, (typeof existing)[number]>();
+    for (const row of existing) {
+      const rowScope = row.staffTypeScope ?? 'GLOBAL';
+      const normCode = row.code.trim().toUpperCase();
+      existingByExactKey.set(
+        `${row.catalogType}:${normCode}:${rowScope}`,
+        row,
+      );
+      existingByCode.set(`${row.catalogType}:${normCode}`, row);
     }
 
+    let inserted = 0;
+    let updated = 0;
     for (const item of CANONICAL_AVEC_CATALOGS) {
       const scopeKey = item.staffTypeScope ?? 'GLOBAL';
-      await this.avecCatalogsRepo.save(
-        this.avecCatalogsRepo.create({
-          ...item,
-          scopeKey,
-        }),
+      const normCode = item.code.trim().toUpperCase();
+      const exactKey = `${item.catalogType}:${normCode}:${scopeKey}`;
+      const codeKey = `${item.catalogType}:${normCode}`;
+      const match = existingByExactKey.get(exactKey) ?? existingByCode.get(codeKey);
+      if (!match) {
+        await this.avecCatalogsRepo.save(
+          this.avecCatalogsRepo.create({
+            ...item,
+            scopeKey,
+          }),
+        );
+        inserted++;
+      } else if (!match.isVerified && item.isVerified) {
+        match.labelMale = item.labelMale;
+        match.labelFemale = item.labelFemale;
+        match.isVerified = true;
+        await this.avecCatalogsRepo.save(match);
+        updated++;
+      }
+    }
+    if (inserted > 0 || updated > 0) {
+      this.logger.log(
+        `Synced canonical AVEC catalogs: ${inserted} inserted, ${updated} verified/updated.`,
       );
     }
-    this.logger.log(
-      `Seeded ${CANONICAL_AVEC_CATALOGS.length} canonical AVEC catalog entries automatically.`,
-    );
   }
 }

@@ -69,7 +69,6 @@ describe('EmpleadosService - Manual Creation (create)', () => {
     hours_per_day: 6,
     work_schedule: 'Lunes a Viernes',
     weeklyHours: 36,
-    dedicationHours: 36,
     religion: 'Católica',
     academicTitleCode: 'P',
     cargoCode: 'DOC-III',
