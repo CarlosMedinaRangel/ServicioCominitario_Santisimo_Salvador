@@ -7,7 +7,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Employee } from './entities/employee.entity';
 import { EmployeePeriodAssignment } from './entities/employee-period-assignment.entity';
 import { Schedule } from './entities/schedule.entity';
-import { Group } from './entities/group.entity';
 import { Activity } from './entities/activity.entity';
 import { PrinterModule } from 'src/printer/printer.module';
 import { User } from 'src/auth/entities/auth.entity';
@@ -39,7 +38,6 @@ import { PayrollModule } from 'src/payroll/payroll.module';
       Employee,
       EmployeePeriodAssignment,
       Schedule,
-      Group,
       Activity,
       User,
       AcademicPeriod,

@@ -5,7 +5,6 @@ import { Repository } from 'typeorm';
 import { Employee } from '../empleados/entities/employee.entity';
 import { EmployeePeriodAssignment } from '../empleados/entities/employee-period-assignment.entity';
 import { Schedule } from '../empleados/entities/schedule.entity';
-import { Group } from '../empleados/entities/group.entity';
 import { Activity } from '../empleados/entities/activity.entity';
 import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
@@ -32,8 +31,6 @@ export class SeedService {
     private readonly assignmentRepository: Repository<EmployeePeriodAssignment>,
     @InjectRepository(Schedule)
     private readonly scheduleRepository: Repository<Schedule>,
-    @InjectRepository(Group)
-    private readonly groupRepository: Repository<Group>,
     @InjectRepository(Activity)
     private readonly activityRepository: Repository<Activity>,
     @InjectRepository(User)
@@ -94,7 +91,6 @@ export class SeedService {
     await this.docVerificationRepository.query('DELETE FROM payroll_snapshots');
     await this.docVerificationRepository.query('DELETE FROM payroll_imports');
     await this.activityRepository.query('DELETE FROM activities');
-    await this.groupRepository.query('DELETE FROM groups');
     await this.scheduleRepository.query('DELETE FROM schedules');
     await this.assignmentRepository.query('DELETE FROM employee_period_assignments');
     await this.institutionSettingsRepository.query(

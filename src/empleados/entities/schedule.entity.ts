@@ -9,7 +9,6 @@ import {
   type Relation,
 } from 'typeorm';
 import { Employee } from './employee.entity';
-import { Group } from './group.entity';
 
 import { AcademicPeriod } from '../../academic-periods/entities/academic-period.entity';
 
@@ -33,9 +32,6 @@ export class Schedule {
   @ManyToOne(() => AcademicPeriod, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'academicPeriodId' })
   academicPeriod?: Relation<AcademicPeriod>;
-
-  @OneToMany(() => Group, (group) => group.schedule)
-  groups?: Relation<Group>[];
 
   @Column('varchar', { length: 200 })
   nombre!: string;
