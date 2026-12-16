@@ -167,8 +167,8 @@ export const reciboPagoReport = (
   const qrImageAbsolute: Content = qrDataUrl
     ? {
       image: qrDataUrl,
-      fit: [106, 106],
-      absolutePosition: { x: 250, y: 628 },
+      fit: [124, 124],
+      absolutePosition: { x: 242, y: 616 },
     }
     : '';
 

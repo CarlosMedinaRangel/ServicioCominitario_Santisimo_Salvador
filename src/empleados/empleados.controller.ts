@@ -14,15 +14,20 @@ import {
   ParseFilePipeBuilder,
   BadRequestException,
   ForbiddenException,
+  Optional,
   ParseEnumPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { imageFileFilter } from 'src/cloudinary/helpers/fileFilter';
 import { EmpleadosService } from './services/empleados.service';
 import { ConstanciaService } from './services/constancia.service';
 import { ExcelUploadService } from './services/excel-upload.service';
 import { CreateEmpleadoDto } from './dto/create-empleado.dto';
+import { CreateCompleteEmployeeDto } from './dto/create-complete-employee.dto';
 import { UpdateEmpleadoDto } from './dto/update-empleado.dto';
 import { EmployeeResponseDto } from './dto/employee-response.dto';
 import { EmployeeType } from './entities/employee-period-assignment.entity';
@@ -62,6 +67,8 @@ export class EmpleadosController {
     private readonly empleadosService: EmpleadosService,
     private readonly constanciaService: ConstanciaService,
     private readonly excelUploadService: ExcelUploadService,
+    @Optional()
+    private readonly cloudinaryService?: CloudinaryService,
     private readonly caslAbilityFactory: CaslAbilityFactory = new CaslAbilityFactory(),
   ) {}
 
@@ -113,6 +120,50 @@ export class EmpleadosController {
   })
   create(@Body() createEmpleadoDto: CreateEmpleadoDto) {
     return this.empleadosService.create(createEmpleadoDto);
+  }
+
+  @Post('register-complete')
+  @Authorize(
+    (ability) => ability.can('create', 'User') && ability.can('create', 'Employee'),
+  )
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      fileFilter: imageFileFilter,
+      limits: { fileSize: 2 * 1024 * 1024 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Registrar usuario y ficha laboral de empleado en una sola transacción',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Usuario y empleado creados exitosamente en transacción atómica',
+    type: EmployeeResponseDto,
+  })
+  async registerComplete(
+    @Body() dto: CreateCompleteEmployeeDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    let secureUrl: string | undefined;
+    let publicId: string | undefined;
+    if (file && this.cloudinaryService) {
+      const uploaded = await this.cloudinaryService.uploadFile(file, 'usuarios');
+      secureUrl = uploaded.secureUrl;
+      publicId = uploaded.publicId;
+    }
+
+    try {
+      return await this.empleadosService.createComplete(dto, secureUrl, publicId);
+    } catch (error) {
+      if (publicId && this.cloudinaryService) {
+        await this.cloudinaryService.deleteFile(publicId).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   @Post('upload')
