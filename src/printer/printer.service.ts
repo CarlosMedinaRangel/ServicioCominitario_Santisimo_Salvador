@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import PdfPrinter from 'pdfmake';
-import { TDocumentDefinitions, BufferOptions } from 'pdfmake/build/pdfmake';
+import * as path from 'path';
+import pdfmake from 'pdfmake';
+import type { TDocumentDefinitions, BufferOptions } from 'pdfmake/build/pdfmake';
 import * as PDFKit from 'pdfkit';
 
 const fonts = {
@@ -11,14 +12,29 @@ const fonts = {
     bolditalics: 'fonts/GoogleSans-BoldItalic.ttf',
   },
 };
+
+const ALLOWED_LOCAL_DIRS = [
+  path.resolve(process.cwd(), 'fonts'),
+  path.resolve(process.cwd(), 'src', 'assets'),
+];
+
 @Injectable()
 export class PrinterService {
-  private printer = new PdfPrinter(fonts);
+  constructor() {
+    pdfmake.setFonts(fonts);
+    pdfmake.setUrlAccessPolicy(() => false);
+    pdfmake.setLocalAccessPolicy((filePath: string) => {
+      const resolved = path.resolve(filePath);
+      return ALLOWED_LOCAL_DIRS.some((dir) => resolved.startsWith(dir));
+    });
+  }
 
-  createPdf(
+  async createPdf(
     docDefinition: TDocumentDefinitions,
     options: BufferOptions = {},
-  ): PDFKit.PDFDocument {
-    return this.printer.createPdfKitDocument(docDefinition, options);
+  ): Promise<PDFKit.PDFDocument> {
+    return pdfmake
+      .createPdf(docDefinition, options)
+      .getStream() as Promise<PDFKit.PDFDocument>;
   }
 }
