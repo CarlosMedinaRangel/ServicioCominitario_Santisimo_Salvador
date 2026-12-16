@@ -10,7 +10,6 @@ import {
 } from 'typeorm';
 import { User } from '../../auth/entities/auth.entity';
 import { Schedule } from './schedule.entity';
-import { Group } from './group.entity';
 import { Activity } from './activity.entity';
 
 import { EmployeePeriodAssignment } from './employee-period-assignment.entity';
@@ -26,16 +25,13 @@ export class Employee {
   user!: Relation<User>;
 
   @Column('date')
-  start_date!: Date;
+  hireDate!: Date;
 
   @Column({ type: 'varchar', length: 60, nullable: true })
   religion?: string | null;
 
   @Column({ type: 'date', nullable: true })
   hireDateAvec?: Date | null;
-
-  @Column({ type: 'date', nullable: true })
-  hireDateOfficial?: Date | null;
 
   @Column({ type: 'varchar', length: 20, nullable: true })
   academicTitleCode?: string | null;
@@ -55,9 +51,6 @@ export class Employee {
 
   @OneToMany(() => Schedule, (schedule) => schedule.employee)
   schedules?: Schedule[];
-
-  @OneToMany(() => Group, (group) => group.employee)
-  groups?: Group[];
 
   @OneToMany(() => Activity, (activity) => activity.employee)
   activities?: Activity[];

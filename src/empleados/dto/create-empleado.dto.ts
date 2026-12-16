@@ -40,7 +40,7 @@ export class CreateEmpleadoDto {
 
   @ApiProperty({ example: '2024-01-15' })
   @IsString()
-  start_date!: string;
+  hireDate!: string;
 
   @ApiPropertyOptional({ example: 'Católica' })
   @IsOptional()
@@ -51,11 +51,6 @@ export class CreateEmpleadoDto {
   @IsOptional()
   @IsString()
   hireDateAvec?: string;
-
-  @ApiPropertyOptional({ example: '2018-09-01' })
-  @IsOptional()
-  @IsString()
-  hireDateOfficial?: string;
 
   @ApiPropertyOptional({ example: 'LEM' })
   @IsOptional()

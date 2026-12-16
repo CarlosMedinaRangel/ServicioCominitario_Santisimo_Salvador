@@ -6,9 +6,43 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
+function assertProductionSecrets(): void {
+  const errors: string[] = [];
+  const jwt = process.env.JWT_SECRET?.trim() ?? '';
+  const qr = process.env.QR_SECRET_KEY?.trim() ?? '';
+  const turnstile = process.env.TURNSTILE_SECRET_KEY?.trim() ?? '';
+
+  if (jwt.length < 16) {
+    errors.push('JWT_SECRET debe tener al menos 16 caracteres.');
+  }
+  if (qr.length < 32) {
+    errors.push('QR_SECRET_KEY debe tener al menos 32 caracteres.');
+  }
+  if (
+    !turnstile ||
+    turnstile === 'disabled' ||
+    turnstile === 'bypass' ||
+    turnstile.startsWith('1x0000')
+  ) {
+    errors.push(
+      'TURNSTILE_SECRET_KEY debe ser una clave real de producción (no disabled/bypass/1x0000...).',
+    );
+  }
+
+  if (errors.length > 0) {
+    throw new Error(
+      `Configuración de secretos inválida para producción:\n- ${errors.join('\n- ')}`,
+    );
+  }
+}
+
 async function bootstrap() {
   const isDebug = process.env.NEST_DEBUG === 'true';
   const isDev = process.env.NODE_ENV !== 'production';
+
+  if (!isDev) {
+    assertProductionSecrets();
+  }
 
   // Reduce bootstrap noise unless NEST_DEBUG=true is explicitly set
   const app = await NestFactory.create(AppModule, {

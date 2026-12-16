@@ -49,6 +49,10 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   @MinLength(1)
+  @Matches(/^([VE]-?)?\d{5,10}$/i, {
+    message:
+      'La cédula debe tener entre 5 y 10 dígitos (ej. V-12345678 o E-12345678)',
+  })
   cedula?: string;
 
   @ApiPropertyOptional({

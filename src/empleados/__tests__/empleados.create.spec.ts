@@ -64,7 +64,7 @@ describe('EmpleadosService - Manual Creation (create)', () => {
   const createDto = createValidDto(CreateEmpleadoDto, {
     userId: MOCK_USER_ID,
     position: 'Docente de Ciencias',
-    start_date: '2023-01-15',
+    hireDate: '2023-01-15',
     work_time: '07:30',
     hours_per_day: 6,
     work_schedule: 'Lunes a Viernes',

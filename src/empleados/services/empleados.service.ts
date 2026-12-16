@@ -8,7 +8,9 @@ import {
   Optional,
 } from '@nestjs/common';
 import { subject } from '@casl/ability';
+import * as bcrypt from 'bcrypt';
 import { CreateEmpleadoDto } from '../dto/create-empleado.dto';
+import { CreateCompleteEmployeeDto } from '../dto/create-complete-employee.dto';
 import { UpdateEmpleadoDto } from '../dto/update-empleado.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Brackets } from 'typeorm';
@@ -99,10 +101,9 @@ export class EmpleadosService {
         await this.employeeUpsertService.upsertWithPeriodAssignment(manager, {
           userId: user.id,
           academicPeriodId: createEmpleadoDto.academicPeriodId,
-          start_date: createEmpleadoDto.start_date,
+          hireDate: createEmpleadoDto.hireDate,
           religion: createEmpleadoDto.religion,
           hireDateAvec: createEmpleadoDto.hireDateAvec,
-          hireDateOfficial: createEmpleadoDto.hireDateOfficial,
           academicTitleCode: createEmpleadoDto.academicTitleCode,
           postgraduateLevel: createEmpleadoDto.postgraduateLevel,
           employeeType: targetType,
@@ -128,6 +129,80 @@ export class EmpleadosService {
         ? toEmployeeResponse(fullEmployee, academicPeriod.id)
         : null;
     });
+  }
+
+  async createComplete(
+    dto: CreateCompleteEmployeeDto,
+    secureUrl?: string,
+    publicId?: string,
+  ) {
+    const targetType = dto.employeeType ?? EmployeeType.DOCENTE;
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const user = manager.create(User, {
+          email: dto.email.toLowerCase().trim(),
+          password: hashedPassword,
+          fullName: dto.fullName.trim(),
+          cedula: dto.cedula.trim().toUpperCase(),
+          telefono: dto.telefono.trim(),
+          sexo: dto.sexo,
+          imagen: secureUrl,
+          publicId,
+        });
+        await manager.save(User, user);
+
+        const { employee, academicPeriod } =
+          await this.employeeUpsertService.upsertWithPeriodAssignment(manager, {
+            userId: user.id,
+            academicPeriodId: dto.academicPeriodId,
+            hireDate: dto.hireDate,
+            religion: dto.religion,
+            hireDateAvec: dto.hireDateAvec,
+            academicTitleCode: dto.academicTitleCode,
+            postgraduateLevel: dto.postgraduateLevel,
+            employeeType: targetType,
+            position: dto.position,
+            cargoCode: dto.cargoCode,
+            educationLevelCode: dto.educationLevelCode,
+            categorySystem: dto.categorySystem,
+            weeklyHours: dto.weeklyHours,
+            work_time: dto.work_time,
+            hours_per_day: dto.hours_per_day,
+            work_schedule: dto.work_schedule,
+          });
+
+        const fullEmployee = await manager.findOne(Employee, {
+          where: { userId: employee.userId },
+          relations: {
+            user: true,
+            periodAssignments: { academicPeriod: true },
+          },
+        });
+
+        return fullEmployee
+          ? toEmployeeResponse(fullEmployee, academicPeriod.id)
+          : null;
+      });
+    } catch (error: any) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
+      ) {
+        throw error;
+      }
+      if (error?.code === '23505') {
+        throw new BadRequestException(
+          error.detail || 'Ya existe un usuario con ese correo o cédula.',
+        );
+      }
+      this.logger.error(error);
+      throw new InternalServerErrorException(
+        'Error al registrar el empleado de forma atómica.',
+      );
+    }
   }
 
   async findAll(
@@ -329,10 +404,9 @@ export class EmpleadosService {
         await this.employeeUpsertService.upsertWithPeriodAssignment(manager, {
           userId: employee.userId,
           academicPeriodId: updateEmpleadoDto.academicPeriodId,
-          start_date: updateEmpleadoDto.start_date,
+          hireDate: updateEmpleadoDto.hireDate,
           religion: updateEmpleadoDto.religion,
           hireDateAvec: updateEmpleadoDto.hireDateAvec,
-          hireDateOfficial: updateEmpleadoDto.hireDateOfficial,
           academicTitleCode: updateEmpleadoDto.academicTitleCode,
           postgraduateLevel: updateEmpleadoDto.postgraduateLevel,
           employeeType: updateEmpleadoDto.employeeType,

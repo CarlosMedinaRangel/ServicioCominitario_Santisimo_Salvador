@@ -44,7 +44,7 @@ describe('EmpleadosService - Excel Bulk Upload (uploadFile)', () => {
     fullName: 1,
     email: 2,
     position: 3,
-    start_date: 4,
+    hireDate: 4,
     hours_per_day: 5,
   };
 

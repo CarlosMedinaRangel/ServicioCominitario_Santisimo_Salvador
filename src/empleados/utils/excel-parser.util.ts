@@ -189,7 +189,7 @@ const AVEC_HEADER_TO_FIELD: Record<string, string> = {
   'sexo': 'sexo',
   'religión': 'religion',
   'religion': 'religion',
-  'fecha de ingreso al plantel': 'hireDateOfficial',
+  'fecha de ingreso al plantel': 'hireDate',
   'fecha de ingreso en centros avec': 'hireDateAvec',
   'título': 'academicTitleCode',
   'titulo': 'academicTitleCode',

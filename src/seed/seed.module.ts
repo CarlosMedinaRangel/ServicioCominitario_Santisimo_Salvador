@@ -6,7 +6,6 @@ import { SeedController } from './seed.controller';
 import { Employee } from '../empleados/entities/employee.entity';
 import { EmployeePeriodAssignment } from '../empleados/entities/employee-period-assignment.entity';
 import { Schedule } from '../empleados/entities/schedule.entity';
-import { Group } from '../empleados/entities/group.entity';
 import { Activity } from '../empleados/entities/activity.entity';
 import { User } from '../auth/entities/auth.entity';
 import { AcademicPeriod } from '../academic-periods/entities/academic-period.entity';
@@ -30,7 +29,6 @@ import { DocumentSeeder } from './seeders/document.seeder';
       Employee,
       EmployeePeriodAssignment,
       Schedule,
-      Group,
       Activity,
       User,
       DocumentVerification,

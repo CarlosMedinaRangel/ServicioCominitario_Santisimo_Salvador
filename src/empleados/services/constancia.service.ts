@@ -633,7 +633,7 @@ export class ConstanciaService {
             employeeType: empView.employeeType,
             horas: empView.weeklyHours ?? empView.hours_per_day ?? null,
             horario: empView.work_schedule ?? null,
-            fechaInicio: empView.start_date,
+            fechaInicio: empView.hireDate,
             academicPeriodId: activePeriod?.id || null,
             anoEscolar: activePeriod?.label || null,
             mes:
@@ -691,7 +691,7 @@ export class ConstanciaService {
             employeeCedula: user.cedula || 'N/A',
             employeePosition: empView.position,
             employeeType: empView.employeeType,
-            employeeStartDate: empView.start_date,
+            employeeStartDate: empView.hireDate,
             employeeHours: empView.weeklyHours ?? empView.hours_per_day ?? null,
             employeeWorkSchedule: empView.work_schedule ?? null,
             qrDataUrl,
@@ -700,7 +700,7 @@ export class ConstanciaService {
             isReused,
           });
 
-    const pdf = this.printerService.createPdf(docDefinition);
+    const pdf = await this.printerService.createPdf(docDefinition);
     void this.activityService.log(employee.userId, {
       tipo:
         effectiveDocumentType === DocumentType.RECIBO_PAGO

@@ -51,7 +51,7 @@ export class EmployeeSeeder {
 
     const createWithAssignment = async (
       userId: string,
-      base: { start_date: Date },
+      base: { hireDate: Date },
       assignment: {
         employeeType: EmployeeType;
         position: string;
@@ -170,7 +170,7 @@ export class EmployeeSeeder {
       const bulkEmp = await createWithAssignment(
         user.id,
         {
-          start_date: new Date(`202${(i % 4) + 1}-0${(i % 9) + 1}-01`),
+          hireDate: new Date(`202${(i % 4) + 1}-0${(i % 9) + 1}-01`),
         },
         {
           employeeType: cfg.type,
