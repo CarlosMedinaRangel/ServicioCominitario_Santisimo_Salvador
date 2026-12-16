@@ -128,7 +128,7 @@ describe('EmpleadosController (Exhaustive HTTP Integration with Supertest)', () 
     const validDto = {
       userId: '550e8400-e29b-41d4-a716-446655440000',
       position: 'Docente de Biología',
-      start_date: '2024-01-15',
+      hireDate: '2024-01-15',
       work_time: '08:00',
       hours_per_day: 8,
       work_schedule: 'Lunes a Viernes, 8am - 4pm',

@@ -12,16 +12,13 @@ export class EmployeeResponseDto {
   userId!: string;
 
   @ApiProperty({ example: '2020-01-15T00:00:00.000Z' })
-  start_date!: Date;
+  hireDate!: Date;
 
   @ApiPropertyOptional({ example: 'Católica', nullable: true })
   religion?: string | null;
 
   @ApiPropertyOptional({ example: '2020-09-01', nullable: true })
   hireDateAvec?: Date | null;
-
-  @ApiPropertyOptional({ example: '2018-09-01', nullable: true })
-  hireDateOfficial?: Date | null;
 
   @ApiPropertyOptional({ example: 'LEM', nullable: true })
   academicTitleCode?: string | null;

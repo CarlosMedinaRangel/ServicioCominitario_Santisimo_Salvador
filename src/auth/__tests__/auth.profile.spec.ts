@@ -94,7 +94,6 @@ describe('AuthService - Profiles, Status & Updates', () => {
           userId: 'emp-uuid-1',
           position: 'Profesor de Matemáticas',
           schedules: [],
-          groups: [],
           activities: [],
         }),
       });

@@ -26,7 +26,7 @@ describe('AVEC XLS Parser & PayrollSnapshot Builder', () => {
       fullName: 1,
       cedula: 2,
       sexo: 3,
-      hireDateOfficial: 4,
+      hireDate: 4,
       position: 5,
       sueldoSistema: 7,
       deductionSso: 8,

@@ -6,7 +6,6 @@ import { ConstanciaService } from '../../src/empleados/services/constancia.servi
 import { ExcelUploadService } from '../../src/empleados/services/excel-upload.service';
 import { Employee } from '../../src/empleados/entities/employee.entity';
 import { Schedule } from '../../src/empleados/entities/schedule.entity';
-import { Group } from '../../src/empleados/entities/group.entity';
 import { Activity } from '../../src/empleados/entities/activity.entity';
 import { User } from '../../src/auth/entities/auth.entity';
 import { PrinterService } from '../../src/printer/printer.service';
@@ -26,7 +25,6 @@ export interface EmpleadosMocks {
   assignmentRepo: MockType<Repository<EmployeePeriodAssignment>>;
   academicPeriodRepo: MockType<Repository<AcademicPeriod>>;
   scheduleRepo: MockType<Repository<Schedule>>;
-  groupRepo: MockType<Repository<Group>>;
   activityRepo: MockType<Repository<Activity>>;
   userRepo: MockType<Repository<User>>;
   printerService: MockType<PrinterService>;
@@ -98,13 +96,6 @@ export async function createEmpleadosServiceTestModule(
       save: jest.fn((entity) => Promise.resolve(entity)),
       delete: jest.fn(),
       createQueryBuilder: jest.fn(),
-    },
-    groupRepo: overrides.groupRepo ?? {
-      find: jest.fn(),
-      findOne: jest.fn(),
-      create: jest.fn((dto) => dto),
-      save: jest.fn((entity) => Promise.resolve(entity)),
-      delete: jest.fn(),
     },
     activityRepo: overrides.activityRepo ?? {
       find: jest.fn(),
@@ -206,7 +197,6 @@ export async function createEmpleadosServiceTestModule(
       EmployeeUpsertService,
       { provide: getRepositoryToken(Employee), useValue: mocks.employeeRepo },
       { provide: getRepositoryToken(Schedule), useValue: mocks.scheduleRepo },
-      { provide: getRepositoryToken(Group), useValue: mocks.groupRepo },
       { provide: getRepositoryToken(Activity), useValue: mocks.activityRepo },
       { provide: getRepositoryToken(User), useValue: mocks.userRepo },
       { provide: PrinterService, useValue: mocks.printerService },

@@ -58,7 +58,7 @@ export function createMockEmployee(
 
   const defaultEmployeeData = {
     userId: defaultUserId,
-    start_date: new Date('2020-01-15T00:00:00.000Z'),
+    hireDate: new Date('2020-01-15T00:00:00.000Z'),
     user: createMockUser({ id: defaultUserId }),
     periodAssignments: [
       {

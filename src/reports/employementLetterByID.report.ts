@@ -54,7 +54,7 @@ interface ReportProps {
   employeeCedula: NonNullable<User['cedula']>;
   employeePosition: EmployeePeriodAssignment['position'];
   employeeType?: EmployeeType | string;
-  employeeStartDate: Employee['start_date'];
+  employeeStartDate: Employee['hireDate'];
   employeeHours?: number | null;
   employeeWorkSchedule?: string | null;
   employerCompany: string;

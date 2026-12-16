@@ -8,10 +8,9 @@ import { type SafeUser, toSafeUser } from '../../auth/dto/user-response.dto';
 
 export interface ResolvedEmployeeResponse {
   userId: Employee['userId'];
-  start_date: Employee['start_date'];
+  hireDate: Employee['hireDate'];
   religion: Employee['religion'];
   hireDateAvec: Employee['hireDateAvec'];
-  hireDateOfficial: Employee['hireDateOfficial'];
   academicTitleCode: Employee['academicTitleCode'];
   postgraduateLevel: Employee['postgraduateLevel'];
   employeeType: EmployeeType;
@@ -78,10 +77,9 @@ export function toEmployeeResponse(
 
   return {
     userId: employee.userId,
-    start_date: employee.start_date,
+    hireDate: employee.hireDate,
     religion: employee.religion ?? null,
     hireDateAvec: employee.hireDateAvec ?? null,
-    hireDateOfficial: employee.hireDateOfficial ?? null,
     academicTitleCode: employee.academicTitleCode ?? null,
     postgraduateLevel: employee.postgraduateLevel ?? null,
     employeeType: assignment?.employeeType ?? EmployeeType.DOCENTE,

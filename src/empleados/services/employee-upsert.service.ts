@@ -14,10 +14,9 @@ import {
 export interface UpsertEmployeeAssignmentInput {
   userId: string;
   academicPeriodId?: string;
-  start_date?: Date | string;
+  hireDate?: Date | string;
   religion?: string | null;
   hireDateAvec?: Date | string | null;
-  hireDateOfficial?: Date | string | null;
   academicTitleCode?: string | null;
   postgraduateLevel?: string | null;
   employeeType?: EmployeeType;
@@ -91,17 +90,17 @@ export class EmployeeUpsertService {
       where: { userId: input.userId },
     });
 
-    const parsedStartDate = input.start_date
-      ? new Date(input.start_date)
-      : existingEmployee?.start_date ?? new Date();
+    const parsedStartDate = input.hireDate
+      ? new Date(input.hireDate)
+      : existingEmployee?.hireDate ?? new Date();
 
     let employee: Employee;
     const createdEmployee = !existingEmployee;
 
     if (existingEmployee) {
       let dirtyEmployee = false;
-      if (input.start_date !== undefined) {
-        existingEmployee.start_date = parsedStartDate;
+      if (input.hireDate !== undefined) {
+        existingEmployee.hireDate = parsedStartDate;
         dirtyEmployee = true;
       }
       if (input.religion !== undefined) {
@@ -111,12 +110,6 @@ export class EmployeeUpsertService {
       if (input.hireDateAvec !== undefined) {
         existingEmployee.hireDateAvec = input.hireDateAvec
           ? new Date(input.hireDateAvec)
-          : null;
-        dirtyEmployee = true;
-      }
-      if (input.hireDateOfficial !== undefined) {
-        existingEmployee.hireDateOfficial = input.hireDateOfficial
-          ? new Date(input.hireDateOfficial)
           : null;
         dirtyEmployee = true;
       }
@@ -135,12 +128,9 @@ export class EmployeeUpsertService {
     } else {
       const created = manager.create(Employee, {
         userId: input.userId,
-        start_date: parsedStartDate,
+        hireDate: parsedStartDate,
         religion: input.religion ?? null,
         hireDateAvec: input.hireDateAvec ? new Date(input.hireDateAvec) : null,
-        hireDateOfficial: input.hireDateOfficial
-          ? new Date(input.hireDateOfficial)
-          : null,
         academicTitleCode: input.academicTitleCode ?? null,
         postgraduateLevel: input.postgraduateLevel ?? null,
       });

@@ -28,11 +28,10 @@ import {
 
 export const CANONICAL_ELENA_EMPLOYEE = {
   userId: CANONICAL_ELENA_USER.id,
-  start_date: new Date('2018-09-01T00:00:00.000Z'),
+  hireDate: new Date('2018-09-01T00:00:00.000Z'),
   user: CANONICAL_ELENA_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
@@ -46,11 +45,10 @@ export const CANONICAL_ELENA_ASSIGNMENT = {
 
 export const CANONICAL_CARLOS_EMPLOYEE = {
   userId: CANONICAL_CARLOS_USER.id,
-  start_date: new Date('2020-02-15T00:00:00.000Z'),
+  hireDate: new Date('2020-02-15T00:00:00.000Z'),
   user: CANONICAL_CARLOS_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
@@ -64,11 +62,10 @@ export const CANONICAL_CARLOS_ASSIGNMENT = {
 
 export const CANONICAL_ANA_EMPLOYEE = {
   userId: CANONICAL_ANA_USER.id,
-  start_date: new Date('2022-06-01T00:00:00.000Z'),
+  hireDate: new Date('2022-06-01T00:00:00.000Z'),
   user: CANONICAL_ANA_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
@@ -82,11 +79,10 @@ export const CANONICAL_ANA_ASSIGNMENT = {
 
 export const CANONICAL_INACTIVE_EMPLOYEE = {
   userId: CANONICAL_INACTIVE_USER.id,
-  start_date: new Date('2021-01-10T00:00:00.000Z'),
+  hireDate: new Date('2021-01-10T00:00:00.000Z'),
   user: CANONICAL_INACTIVE_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
@@ -100,11 +96,10 @@ export const CANONICAL_INACTIVE_ASSIGNMENT = {
 
 export const CANONICAL_SUSSY_EMPLOYEE = {
   userId: CANONICAL_SUSSY_USER.id,
-  start_date: new Date('2015-09-01T00:00:00.000Z'),
+  hireDate: new Date('2015-09-01T00:00:00.000Z'),
   user: CANONICAL_SUSSY_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 
@@ -118,11 +113,10 @@ export const CANONICAL_SUSSY_ASSIGNMENT = {
 
 export const CANONICAL_RONALD_EMPLOYEE = {
   userId: CANONICAL_RONALD_USER.id,
-  start_date: new Date('2017-09-01T00:00:00.000Z'),
+  hireDate: new Date('2017-09-01T00:00:00.000Z'),
   user: CANONICAL_RONALD_USER,
   periodAssignments: [],
   schedules: [],
-  groups: [],
   activities: [],
 } satisfies EntityData<Employee>;
 

@@ -60,7 +60,7 @@ interface MonthlyReportProps {
   employeeName: User['fullName'];
   employeeCedula: NonNullable<User['cedula']>;
   employeePosition: EmployeePeriodAssignment['position'];
-  employeeStartDate: Employee['start_date'];
+  employeeStartDate: Employee['hireDate'];
   employeeHours?: number | null;
   employeeWorkSchedule?: string | null;
   employerCompany: string;

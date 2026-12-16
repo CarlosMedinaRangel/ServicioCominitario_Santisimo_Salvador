@@ -306,9 +306,7 @@ export class ExcelUploadService {
               throw new Error('No se pudo resolver el usuario de la fila');
             }
 
-            const officialDateStr =
-              parseDateValueOrNull(data.hireDateOfficial) ??
-              parseDateValueOrNull(data.start_date);
+            const officialDateStr = parseDateValueOrNull(data.hireDate);
             const parsedStartDate = officialDateStr
               ? new Date(`${officialDateStr}T00:00:00.000Z`)
               : new Date();
@@ -359,10 +357,7 @@ export class ExcelUploadService {
                     (data.academicPeriodId
                       ? String(data.academicPeriodId)
                       : resolvedPeriod.id),
-                  start_date: safeStartDate,
-                  hireDateOfficial: officialDateStr
-                    ? safeStartDate
-                    : undefined,
+                  hireDate: safeStartDate,
                   hireDateAvec: hireDateAvecStr
                     ? new Date(`${hireDateAvecStr}T00:00:00.000Z`)
                     : undefined,
@@ -629,7 +624,7 @@ export class ExcelUploadService {
               {
                 userId: savedUser.id,
                 academicPeriodId: targetPeriod.id,
-                start_date: new Date(),
+                hireDate: new Date(),
                 employeeType: EmployeeType.DOCENTE,
                 position: 'Por asignar',
               },
@@ -651,7 +646,7 @@ export class ExcelUploadService {
               {
                 userId: user.id,
                 academicPeriodId: targetPeriod.id,
-                start_date: new Date(),
+                hireDate: new Date(),
                 employeeType: EmployeeType.DOCENTE,
                 position: 'Por asignar',
               },
